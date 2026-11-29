@@ -1,8 +1,8 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.mapper;
+package com.scaramutti.tms.fleet.mapper;
 
+import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitResponse;
 import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

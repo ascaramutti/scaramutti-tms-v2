@@ -1,4 +1,4 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit;
+package com.scaramutti.tms.fleet;
 
 import com.scaramutti.tms.support.WarehouseTestData;
 import io.quarkus.narayana.jta.QuarkusTransaction;

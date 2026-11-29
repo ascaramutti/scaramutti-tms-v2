@@ -1,6 +1,6 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.service.cmd;
+package com.scaramutti.tms.fleet.service.cmd;
 
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 
 /**
  * Filtros del listado de unidades de flota (GET /fleet-units), agrupados desde la capa

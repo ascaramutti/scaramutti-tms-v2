@@ -1,12 +1,12 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.service;
+package com.scaramutti.tms.fleet.service;
 
-import com.scaramutti.tms.sharedcatalogs.fleetunit.mapper.FleetUnitServiceMapper;
+import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitResponse;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.service.cmd.ListFleetUnitsQuery;
+import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

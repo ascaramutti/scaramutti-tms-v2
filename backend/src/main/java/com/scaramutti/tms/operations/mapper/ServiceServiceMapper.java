@@ -1,6 +1,8 @@
 package com.scaramutti.tms.operations.mapper;
 
 import com.scaramutti.tms.auth.dto.UserResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.operations.dto.ServiceAdditionalResourceResponse;
 import com.scaramutti.tms.operations.dto.ServiceDetailResponse;
 import com.scaramutti.tms.operations.dto.ServiceEventResponse;
@@ -23,8 +25,6 @@ import com.scaramutti.tms.shared.repository.ServiceAssignmentRepository.ServiceA
 import com.scaramutti.tms.shared.repository.ServiceReportRepository.ServiceAdditionalDriverRow;
 import com.scaramutti.tms.shared.repository.ServiceReportRepository.ServicesReportRow;
 import com.scaramutti.tms.shared.repository.ServiceRepository.ServiceListRow;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 

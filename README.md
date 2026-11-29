@@ -29,7 +29,7 @@ scaramutti-tms-v2/
 └── README.md
 ```
 
-Módulos del backend (vertical por dominio): `auth`, `clients`, `quotations`, `operations` (operaciones), `catalogs`, `cargotypes`, `settings`, `warehouse` (almacén), `workers` (trabajadores), `users` (cuentas del sistema), `sharedcatalogs` (catálogos compartidos read-only) y `shared` (infra transversal).
+Módulos del backend (vertical por dominio): `auth`, `clients`, `quotations`, `operations` (operaciones), `catalogs`, `cargotypes`, `settings`, `warehouse` (almacén), `workers` (trabajadores), `users` (cuentas del sistema), `fleet` (flota), `sharedcatalogs` (catálogos compartidos read-only) y `shared` (infra transversal).
 
 ## Requisitos
 

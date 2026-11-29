@@ -1,11 +1,11 @@
 package com.scaramutti.tms.operations.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
 import com.scaramutti.tms.operations.dto.embedded.ServiceClientSummary;
 import com.scaramutti.tms.operations.dto.embedded.ServiceDriverSummary;
 import com.scaramutti.tms.operations.model.ServiceStatus;
 import com.scaramutti.tms.operations.model.TripScope;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.math.BigDecimal;

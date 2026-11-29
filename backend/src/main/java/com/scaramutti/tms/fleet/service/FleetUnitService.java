@@ -1,9 +1,9 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.service;
+package com.scaramutti.tms.fleet.service;
 
+import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
+import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitResponse;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.mapper.FleetUnitServiceMapper;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.service.cmd.ListFleetUnitsQuery;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 

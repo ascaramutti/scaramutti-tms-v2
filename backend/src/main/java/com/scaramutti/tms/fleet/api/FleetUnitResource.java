@@ -1,9 +1,9 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.api;
+package com.scaramutti.tms.fleet.api;
 
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitResponse;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.mapper.FleetUnitResourceMapper;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.service.FleetUnitService;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.mapper.FleetUnitResourceMapper;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.FleetUnitService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
