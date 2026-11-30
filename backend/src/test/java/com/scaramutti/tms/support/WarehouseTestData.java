@@ -297,8 +297,8 @@ public class WarehouseTestData {
     public int seedTrailer(String plate, boolean isActive, String statusName) {
         return trackFleetId(seededTrailerIds, QuarkusTransaction.requiringNew().call(() ->
             ((Number) entityManager.createNativeQuery(
-                "INSERT INTO public.trailers (plate, type, status_id, is_active) "
-                    + "VALUES (?1, 'ZTEST', ?2, ?3) RETURNING id")
+                "INSERT INTO public.trailers (plate, family, status_id, is_active) "
+                    + "VALUES (?1, 'PLATAFORMA', ?2, ?3) RETURNING id")
                 .setParameter(1, plate).setParameter(2, resourceStatusId(statusName)).setParameter(3, isActive)
                 .getSingleResult()).intValue()));
     }
