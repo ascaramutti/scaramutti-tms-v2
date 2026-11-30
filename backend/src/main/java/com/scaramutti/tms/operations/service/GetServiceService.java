@@ -22,7 +22,7 @@ import com.scaramutti.tms.shared.repository.ServiceAssignmentRepository.ServiceA
 import com.scaramutti.tms.shared.repository.ServiceEventRepository;
 import com.scaramutti.tms.shared.repository.ServiceRepository;
 import com.scaramutti.tms.shared.repository.ServiceRepository.ServiceAssignedResourcesRow;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;

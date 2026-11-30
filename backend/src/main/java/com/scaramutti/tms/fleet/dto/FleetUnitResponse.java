@@ -1,7 +1,7 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.dto;
+package com.scaramutti.tms.fleet.dto;
 
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**

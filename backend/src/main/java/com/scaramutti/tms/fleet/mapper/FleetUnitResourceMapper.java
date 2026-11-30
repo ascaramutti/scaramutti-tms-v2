@@ -1,8 +1,8 @@
-package com.scaramutti.tms.sharedcatalogs.fleetunit.mapper;
+package com.scaramutti.tms.fleet.mapper;
 
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.service.cmd.ListFleetUnitsQuery;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import org.mapstruct.Mapper;
 import org.mapstruct.NullValueMappingStrategy;
 

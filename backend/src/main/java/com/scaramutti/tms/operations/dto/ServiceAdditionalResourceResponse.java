@@ -1,8 +1,8 @@
 package com.scaramutti.tms.operations.dto;
 
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
 import com.scaramutti.tms.operations.dto.embedded.ServiceDriverSummary;
 import com.scaramutti.tms.operations.dto.embedded.ServiceUserSummary;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.time.OffsetDateTime;

@@ -1,4 +1,4 @@
-package com.scaramutti.tms.warehouse.model;
+package com.scaramutti.tms.fleet.model;
 
 /**
  * Subtipo de la flota (generalización disyunta y total, decisión del dueño 2026-07-03): toda

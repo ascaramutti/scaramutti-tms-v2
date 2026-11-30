@@ -76,9 +76,9 @@ class ServiceResourceRolesTest {
 
     /**
      * El item del conflicto lleva un TERCER dato además del código y el estado: el nombre del
-     * conductor o la placa de la unidad. Eso sale de los catálogos compartidos, que mantiene otro
-     * módulo. Si una limpieza de ese lado recorta su lista de roles, la asignación queda como el
-     * único camino por el que un rol lee placas, y nada se pondría rojo.
+     * conductor o la placa de la unidad. Eso sale de los catálogos de conductores y de flota, que
+     * mantienen otros módulos. Si una limpieza de ese lado recorta su lista de roles, la
+     * asignación queda como el único camino por el que un rol lee placas, y nada se pondría rojo.
      */
     @Test
     void assignmentRoles_areASubsetOfTheSharedCatalogRoles() {
@@ -86,7 +86,7 @@ class ServiceResourceRolesTest {
         Set<String> drivers = rolesOf(
             com.scaramutti.tms.sharedcatalogs.driver.api.DriverResource.class, "listDrivers");
         Set<String> fleetUnits = rolesOf(
-            com.scaramutti.tms.sharedcatalogs.fleetunit.api.FleetUnitResource.class, "listFleetUnits");
+            com.scaramutti.tms.fleet.api.FleetUnitResource.class, "listFleetUnits");
 
         assertTrue(drivers.containsAll(assignment),
             "quien asigna tiene que poder leer el catalogo de conductores; sobran: "
@@ -108,7 +108,7 @@ class ServiceResourceRolesTest {
         Set<String> drivers = rolesOf(
             com.scaramutti.tms.sharedcatalogs.driver.api.DriverResource.class, "listDrivers");
         Set<String> fleetUnits = rolesOf(
-            com.scaramutti.tms.sharedcatalogs.fleetunit.api.FleetUnitResource.class, "listFleetUnits");
+            com.scaramutti.tms.fleet.api.FleetUnitResource.class, "listFleetUnits");
 
         assertTrue(drivers.containsAll(status),
             "quien transiciona lee nombres de conductor por el conflicto; sobran: "
@@ -150,7 +150,7 @@ class ServiceResourceRolesTest {
         Set<String> drivers = rolesOf(
             com.scaramutti.tms.sharedcatalogs.driver.api.DriverResource.class, "listDrivers");
         Set<String> fleetUnits = rolesOf(
-            com.scaramutti.tms.sharedcatalogs.fleetunit.api.FleetUnitResource.class, "listFleetUnits");
+            com.scaramutti.tms.fleet.api.FleetUnitResource.class, "listFleetUnits");
 
         assertTrue(drivers.containsAll(reinforcement),
             "quien suma refuerzos lee nombres de conductor por el conflicto y por la bitacora; sobran: "
@@ -206,7 +206,7 @@ class ServiceResourceRolesTest {
         Set<String> drivers = rolesOf(
             com.scaramutti.tms.sharedcatalogs.driver.api.DriverResource.class, "listDrivers");
         Set<String> fleetUnits = rolesOf(
-            com.scaramutti.tms.sharedcatalogs.fleetunit.api.FleetUnitResource.class, "listFleetUnits");
+            com.scaramutti.tms.fleet.api.FleetUnitResource.class, "listFleetUnits");
 
         assertTrue(drivers.containsAll(stats),
             "el strip publica el tamaño del padron de conductores; sobran: "

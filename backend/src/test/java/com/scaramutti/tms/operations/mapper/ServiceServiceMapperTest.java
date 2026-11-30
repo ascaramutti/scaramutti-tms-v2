@@ -1,10 +1,10 @@
 package com.scaramutti.tms.operations.mapper;
 
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.operations.dto.ServiceSummaryResponse;
 import com.scaramutti.tms.operations.model.ServiceStatus;
 import com.scaramutti.tms.operations.model.TripScope;
 import com.scaramutti.tms.shared.repository.ServiceRepository.ServiceListRow;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 
