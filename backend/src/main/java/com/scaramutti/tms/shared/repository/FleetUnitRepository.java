@@ -17,11 +17,10 @@ import java.util.Map;
  * {@code shared/repository/} por convencion del proyecto (mismo criterio que
  * {@link WarehouseKardexRepository}). Une en codigo los tres subtipos DISYUNTOS
  * ({@code public.tractors}, {@code public.trailers}, {@code public.escort_vehicles})
- * con un {@code UNION ALL}; el supertipo fisico {@code fleet_units} llega en la fase
- * flota/RRHH.
+ * con un {@code UNION ALL}.
  *
- * <p>Las carretas ({@code trailers}) NO tienen columnas {@code brand}/{@code model}, asi
- * que su rama emite {@code NULL::varchar}. El filtro {@code kind} incluye solo la(s) rama(s)
+ * <p>La rama de las carretas ({@code trailers}) emite {@code NULL::varchar} en
+ * {@code brand}/{@code model}. El filtro {@code kind} incluye solo la(s) rama(s)
  * pedida(s) (omitido = las tres); {@code isActive} filtra por subtipo. Orden {@code kind},
  * {@code plate} ASC (el frontend reordena para presentacion). Read-only.
  *

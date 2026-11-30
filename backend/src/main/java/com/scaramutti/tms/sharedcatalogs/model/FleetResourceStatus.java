@@ -13,7 +13,7 @@ import java.util.Locale;
  *
  * <p>Ojo con contar sus filas y con suponer como estan escritas: produccion tiene tres, en
  * minuscula y con descripcion; desarrollo tiene seis, tres en MAYUSCULA con descripcion y tres
- * en minuscula sin ella. Ninguna migracion ni el sembrador crean ninguna. La traduccion de
+ * en minuscula sin ella. Una migracion las siembra solo donde el nombre falta. La traduccion de
  * abajo no nota la diferencia porque pasa a mayusculas antes de comparar; quien tiene que
  * ELEGIR una fila, como el alta de una ficha de conductor, resuelve sin distinguir caja y se
  * queda con la de menor id.

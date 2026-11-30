@@ -114,8 +114,9 @@ public class WarehouseTestData {
 
     /**
      * Estado de recurso por nombre, get-or-create como {@link #dniDocumentTypeId()}:
-     * {@code public.resource_statuses} es una tabla de v1 sin seed en la BD virgen de CI. La
-     * flota y los conductores lo referencian por FK ({@code status_id}).
+     * la migración siembra {@code public.resource_statuses} solo donde el nombre falta en toda
+     * caja, así que una base puede no tenerlo en minúscula. La flota y los conductores lo
+     * referencian por FK ({@code status_id}).
      *
      * <p>Los nombres son los REALES del catálogo ({@code available}, {@code maintenance},
      * {@code not_available}), no uno sintético: la API traduce ese nombre a su enum de
@@ -408,13 +409,6 @@ public class WarehouseTestData {
     private void deleteFleetRows(String table, Set<Integer> seededIds) {
         entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate ~ ?1")
             .setParameter(1, TEST_PLATE_PATTERN).executeUpdate();
-        // Segundo barrido, para las placas que los tests fabrican CON caracteres de control: no
-        // matchean el patron de arriba (el salto no es un digito) y, si una corrida se aborta
-        // antes del @AfterEach, quedan para siempre en la base compartida de dev y hacen reventar
-        // por unicidad a la corrida siguiente.
-        entityManager.createNativeQuery(
-                "DELETE FROM " + table + " WHERE plate ~ '^Z[FTRO]' AND plate ~ '[[:cntrl:]]'")
-            .executeUpdate();
         if (seededIds.isEmpty()) {
             return;
         }

@@ -339,9 +339,9 @@ class ServiceAssignmentResourceTest {
      * conductor y las placas salen de catálogos que operaciones no escribe ni valida. Aplastar
      * solo la nota del usuario es cerrar la puerta y dejar la ventana abierta.
      *
-     * <p>La placa da menos juego que el nombre: la columna admite 6 caracteres, así que ahí el
-     * salto entra pero no alcanza para redactar una línea convincente. Igual se cubre: lo que se
-     * fija es que NINGÚN valor de la base pueda partir la línea, no cuán convincente sería.
+     * <p>La base ya no admite una placa con un salto, así que ese dato no se siembra: operaciones
+     * lo lee de un repositorio que se lo entrega cambiado. Lo que se fija es que NINGÚN valor leído
+     * pueda partir la línea, aunque la restricción de la placa se afloje algún día.
      */
     @ParameterizedTest
     @ValueSource(strings = {"DRIVER", "TRACTOR", "TRAILER"})
@@ -349,14 +349,12 @@ class ServiceAssignmentResourceTest {
         long id = createService();
         Map<String, Object> payload = assignmentPayload();
         payload.remove("note");
-        String forgedPlate = "ZO\n123";   // seis caracteres, el tope de la columna
+        String forgedPlate = "ZO\n123";
         switch (kind) {
             case "DRIVER" -> payload.put("driverId",
                 operationsFixtures.seedDriver("ZTEST Juan\nTracto: XXX999", "Pérez"));
-            case "TRACTOR" -> payload.put("tractorId",
-                operationsFixtures.seedTractorWithPlate(forgedPlate));
-            default -> payload.put("trailerId",
-                operationsFixtures.seedTrailerWithPlate(forgedPlate));
+            case "TRACTOR" -> operationsFixtures.readTractorWithPlate(tractorId, forgedPlate);
+            default -> operationsFixtures.readTrailerWithPlate(trailerId, forgedPlate);
         }
         assign(id, payload);
 
