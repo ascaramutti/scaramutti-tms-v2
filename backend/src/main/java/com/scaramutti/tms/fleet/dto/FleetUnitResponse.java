@@ -11,7 +11,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  *
  * <p>Record PLANO (no anida {@code FleetUnitRef}): el contrato lo modela con {@code allOf}
  * (FleetUnitRef + brand/model/isActive), que aplana los campos. {@code brand}/{@code model}
- * pueden ser null: las carretas ({@code trailers}) no tienen esas columnas. Reusa el enum de
+ * pueden ser null: en las carretas ({@code trailers}) viajan siempre asi. Reusa el enum de
  * dominio {@link FleetUnitKind} (mismo que el {@code FleetUnitRef} del retiro).
  *
  * <p>{@code status} es la disponibilidad con la que operaciones elige tracto y carreta al
