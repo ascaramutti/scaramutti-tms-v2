@@ -33,6 +33,7 @@ import static com.scaramutti.tms.support.MigrationLocks.awaitRetry;
 import static com.scaramutti.tms.support.MigrationLocks.firstStatementOf;
 import static com.scaramutti.tms.support.MigrationLocks.lockWaitSamples;
 import static com.scaramutti.tms.support.MigrationLocks.tablesLockedBy;
+import static com.scaramutti.tms.support.TrailerFamilyUndo.undoTrailerFamily;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -314,7 +315,7 @@ class FleetUnitsMaintenanceMigrationTest {
                 execute(second, "SET LOCAL lock_timeout = '300ms'");
 
                 PSQLException gaveUp = assertThrows(PSQLException.class,
-                    () -> execute(second, insertUnit("trailers", "ZM0003", "", "")));
+                    () -> execute(second, insertTrailerWithItsFamily("ZM0003")));
                 assertEquals("55P03", gaveUp.getSQLState());
 
                 first.rollback();
@@ -322,7 +323,7 @@ class FleetUnitsMaintenanceMigrationTest {
                 assertEquals(0, intOf(first,
                     "SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'advisory'"));
                 execute(second, "SET LOCAL lock_timeout = '300ms'");
-                assertDoesNotThrow(() -> execute(second, insertUnit("trailers", "ZM0003", "", "")));
+                assertDoesNotThrow(() -> execute(second, insertTrailerWithItsFamily("ZM0003")));
             } finally {
                 first.rollback();
                 second.rollback();
@@ -352,7 +353,7 @@ class FleetUnitsMaintenanceMigrationTest {
                 execute(second, "SET LOCAL statement_timeout = '20s'");
                 Future<PSQLException> waiting = executor.submit(() -> {
                     try {
-                        execute(second, insertUnit("trailers", "ZF9901", "", ""));
+                        execute(second, insertTrailerWithItsFamily("ZF9901"));
                         return null;
                     } catch (PSQLException rejected) {
                         return rejected;
@@ -675,8 +676,12 @@ class FleetUnitsMaintenanceMigrationTest {
         return firstStatementOf(MIGRATION).replace("FOR attempt IN 1..600 LOOP", "FOR attempt IN 1..3 LOOP");
     }
 
-    /** Deshace el archivo, salvo las filas del catalogo de disponibilidad, que pueden estar en uso. */
+    /**
+     * Deshace el archivo, salvo las filas del catalogo de disponibilidad, que pueden estar en uso.
+     * Antes deshace la migracion que vino despues: el archivo se mide sobre el esquema en que corre.
+     */
     private void undoTheMigration(Connection connection) throws SQLException {
+        undoTrailerFamily(connection);
         execute(connection, "SET LOCAL lock_timeout = '5s'");
         execute(connection, "DROP TABLE public.fleet_unit_audit_logs");
         for (String table : TABLES) {
@@ -708,6 +713,11 @@ class FleetUnitsMaintenanceMigrationTest {
         return "INSERT INTO public." + table + " (plate, " + (trailer ? "type, " : "") + "status_id, is_active"
             + moreColumns + ") VALUES ('" + plate + "', " + (trailer ? "'ZTEST', " : "") + AVAILABLE + ", true"
             + moreValues + ")";
+    }
+
+    /** Para los casos que escriben sobre lo que dejo Flyway, donde la carreta ya lleva familia. */
+    private static String insertTrailerWithItsFamily(String plate) {
+        return insertUnit("trailers", plate, ", family", ", 'PLATAFORMA'");
     }
 
     private static String insertTrailRow(String units, String changeType, String changedBy) {

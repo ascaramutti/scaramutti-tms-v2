@@ -100,6 +100,8 @@ class FleetUnitEntitiesTest {
     void aTrailer_isWrittenWithEveryField() {
         inRollback(() -> {
             Trailer trailer = trailer("ZM0012");
+            trailer.type = "ZTYPE";
+            trailer.family = "CAMACUNA";
             trailer.brand = "ZBRAND";
             trailer.detail = "con motor";
             trailer.isActive = false;
@@ -112,8 +114,9 @@ class FleetUnitEntitiesTest {
             trailer.deactivatedBy = trailer.createdBy;
             trailerRepository.persistAndFlush(trailer);
 
-            assertEquals("ZM0012|ZTEST|ZBRAND|con motor|" + availableId() + "|f|" + signedBy(trailer.createdBy),
-                rowOf("trailers", trailer.id, "plate, type, brand, detail, status_id, is_active" + AUTHORSHIP));
+            assertEquals(
+                "ZM0012|ZTYPE|CAMACUNA|ZBRAND|con motor|" + availableId() + "|f|" + signedBy(trailer.createdBy),
+                rowOf("trailers", trailer.id, "plate, type, family, brand, detail, status_id, is_active" + AUTHORSHIP));
         });
     }
 
@@ -281,7 +284,7 @@ class FleetUnitEntitiesTest {
     private Trailer trailer(String plate) {
         Trailer trailer = new Trailer();
         trailer.plate = plate;
-        trailer.type = "ZTEST";
+        trailer.family = "PLATAFORMA";
         trailer.statusId = availableId();
         trailer.isActive = true;
         return trailer;

@@ -16,7 +16,9 @@ import java.time.OffsetDateTime;
  * Carreta de la flota ({@code public.trailers}).
  *
  * <p>La disponibilidad y los autores van como id suelto y no como asociacion: la de un autor
- * traeria con cada unidad una cuenta, con su trabajador y su cargo.
+ * traeria con cada unidad una cuenta, con su trabajador y su cargo. {@code family} es texto: esta
+ * entidad vive en el paquete compartido y no importa enums de ningun modulo; el dominio lo cierra la
+ * restriccion de la columna.
  */
 @Entity
 @Table(name = "trailers", schema = "public")
@@ -29,8 +31,12 @@ public class Trailer {
     @Column(nullable = false, length = 6)
     public String plate;
 
-    @Column(nullable = false, length = 50)
+    /** El texto libre que la familia reemplaza: queda como respaldo de su conversion. */
+    @Column(length = 50)
     public String type;
+
+    @Column(nullable = false, length = 30)
+    public String family;
 
     @Column(length = 50)
     public String brand;
