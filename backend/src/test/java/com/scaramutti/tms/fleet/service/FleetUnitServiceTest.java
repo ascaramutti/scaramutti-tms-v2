@@ -7,6 +7,7 @@ import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.TrailerFamily;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,16 +19,13 @@ import org.mapstruct.factory.Mappers;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Unit tests del service de flota. Cubre la delegacion del filtro al repo y el mapeo de la
- * fila (kind String de la union a enum de dominio; brand/model null de carretas). El SQL
- * real del UNION lo cubren los integration tests (FleetUnitsResourceTest).
- */
+/** El servicio de la lista de flota con el repositorio simulado y el mapper real. */
 @ExtendWith(MockitoExtension.class)
 class FleetUnitServiceTest {
 
@@ -44,10 +42,11 @@ class FleetUnitServiceTest {
     @Test
     void listFleetUnits_delegatesFilterAndMapsKindToEnum() {
         when(fleetUnitRepository.search(FleetUnitKind.TRACTOR, true))
-            .thenReturn(List.of(new FleetUnitRow("TRACTOR", 5, "ABC123", "Volvo", "FH", "available", true)));
+            .thenReturn(List.of(
+                new FleetUnitRow("TRACTOR", 5, "ABC123", "Volvo", "FH", null, null, null, "available", true)));
 
         List<FleetUnitResponse> result =
-            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.TRACTOR, true));
+            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.TRACTOR, true, null));
 
         verify(fleetUnitRepository).search(FleetUnitKind.TRACTOR, true);
         assertEquals(1, result.size());
@@ -62,12 +61,13 @@ class FleetUnitServiceTest {
     }
 
     @Test
-    void listFleetUnits_trailerRowMapsBrandModelNull() {
+    void listFleetUnits_rowWithoutBrandOrModel_mapsThemNull() {
         when(fleetUnitRepository.search(null, null))
-            .thenReturn(List.of(new FleetUnitRow("TRAILER", 9, "XYZ789", null, null, "not_available", true)));
+            .thenReturn(List.of(
+                new FleetUnitRow("TRAILER", 9, "XYZ789", null, null, null, null, null, "not_available", true)));
 
         List<FleetUnitResponse> result =
-            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null));
+            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null, null));
 
         FleetUnitResponse r = result.get(0);
         assertEquals(FleetUnitKind.TRAILER, r.kind());
@@ -80,10 +80,11 @@ class FleetUnitServiceTest {
     @Test
     void listFleetUnits_escortRowMapsStatusNull() {
         when(fleetUnitRepository.search(FleetUnitKind.ESCORT, null))
-            .thenReturn(List.of(new FleetUnitRow("ESCORT", 3, "QWE456", "Toyota", "Hilux", null, true)));
+            .thenReturn(List.of(
+                new FleetUnitRow("ESCORT", 3, "QWE456", "Toyota", "Hilux", null, null, null, null, true)));
 
         List<FleetUnitResponse> result =
-            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.ESCORT, null));
+            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.ESCORT, null, null));
 
         assertNull(result.get(0).status());
     }
@@ -95,10 +96,61 @@ class FleetUnitServiceTest {
     @Test
     void listFleetUnits_statusOutsideTheApiDomain_fails() {
         when(fleetUnitRepository.search(null, null))
-            .thenReturn(List.of(new FleetUnitRow("TRACTOR", 5, "ABC123", "Volvo", "FH", "en_ruta", true)));
+            .thenReturn(List.of(
+                new FleetUnitRow("TRACTOR", 5, "ABC123", "Volvo", "FH", null, null, null, "en_ruta", true)));
 
         assertThrows(IllegalStateException.class,
-            () -> fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null)));
+            () -> fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null, null)));
+    }
+
+    @Test
+    void listFleetUnits_trailerRowMapsItsFamilyDetailAndBrand_andTheTractorItsYear() {
+        when(fleetUnitRepository.search(null, null)).thenReturn(List.of(
+            new FleetUnitRow("TRAILER", 9, "XYZ789", "Randon", null, null, "PLATAFORMA_CONTAINERA", "containera 20",
+                "available", true),
+            new FleetUnitRow("TRACTOR", 5, "ABC123", "Volvo", "FH", 2019, null, "brazo grua", "available", true)));
+
+        List<FleetUnitResponse> result = fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null, null));
+
+        assertEquals(new FleetUnitResponse(FleetUnitKind.TRAILER, 9, "XYZ789", true, "Randon", "containera 20", null,
+            null, TrailerFamily.PLATAFORMA_CONTAINERA, FleetResourceStatus.AVAILABLE, true), result.get(0));
+        assertEquals(new FleetUnitResponse(FleetUnitKind.TRACTOR, 5, "ABC123", true, "Volvo", "brazo grua", "FH",
+            2019, null, FleetResourceStatus.AVAILABLE, true), result.get(1));
+    }
+
+    @Test
+    void listFleetUnits_aPlateWithoutDigits_isNotAnOfficialPlate() {
+        when(fleetUnitRepository.search(null, null)).thenReturn(List.of(
+            new FleetUnitRow("TRAILER", 9, "QWERTY", null, null, null, "MODULAR", null, "available", true)));
+
+        assertFalse(fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(null, null, null)).get(0)
+            .hasOfficialPlate());
+    }
+
+    /** La busqueda filtra lo que trajo el repositorio con los filtros. */
+    @Test
+    void listFleetUnits_withQ_keepsTheRowsThatHaveEveryWord() {
+        when(fleetUnitRepository.search(FleetUnitKind.TRAILER, true)).thenReturn(List.of(
+            new FleetUnitRow("TRAILER", 1, "ZF0101", "Randon", null, null, "CAMACUNA", "c/ motor 45", "available",
+                true),
+            new FleetUnitRow("TRAILER", 2, "ZF0102", null, null, null, "CAMACUNA", null, "available", true),
+            new FleetUnitRow("TRAILER", 3, "ZF0103", null, null, null, "CAMABAJA", "c/ motor 45", "available", true)));
+
+        assertEquals(List.of(1), ids(new ListFleetUnitsQuery(FleetUnitKind.TRAILER, true, "camacuna motor")));
+        assertEquals(List.of(1), ids(new ListFleetUnitsQuery(FleetUnitKind.TRAILER, true, "randon")));
+        assertEquals(List.of(3), ids(new ListFleetUnitsQuery(FleetUnitKind.TRAILER, true, "zf-0103")));
+        assertEquals(List.of(1, 2, 3), ids(new ListFleetUnitsQuery(FleetUnitKind.TRAILER, true, "--")));
+        assertEquals(List.of(1, 2, 3), ids(new ListFleetUnitsQuery(FleetUnitKind.TRAILER, true, null)));
+    }
+
+    @Test
+    void listFleetUnits_tractorModelAndEscortDetail_areSearched() {
+        when(fleetUnitRepository.search(null, null)).thenReturn(List.of(
+            new FleetUnitRow("TRACTOR", 1, "TRK001", "Volvo", "FH16", 2019, null, null, "available", true),
+            new FleetUnitRow("ESCORT", 2, "ESC001", "Toyota", "Hilux", 2020, null, "con baliza", null, true)));
+
+        assertEquals(List.of(1), ids(new ListFleetUnitsQuery(null, null, "fh16")));
+        assertEquals(List.of(2), ids(new ListFleetUnitsQuery(null, null, "baliza")));
     }
 
     @Test
@@ -106,8 +158,12 @@ class FleetUnitServiceTest {
         when(fleetUnitRepository.search(FleetUnitKind.ESCORT, null)).thenReturn(List.of());
 
         List<FleetUnitResponse> result =
-            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.ESCORT, null));
+            fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.ESCORT, null, null));
 
         assertEquals(0, result.size());
+    }
+
+    private List<Integer> ids(ListFleetUnitsQuery query) {
+        return fleetUnitService.listFleetUnits(query).stream().map(FleetUnitResponse::id).toList();
     }
 }

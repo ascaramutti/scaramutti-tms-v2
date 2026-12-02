@@ -46,7 +46,7 @@ public class WarehouseTestData {
     public static final String PREFIX = "ZTEST_";
 
     /**
-     * Rango de placas que los tests reservan: {@code ZF00xx} (flota), {@code ZT0xxx} (retiros),
+     * Rango de placas que los tests reservan: {@code ZF0xxx} (flota), {@code ZT0xxx} (retiros),
      * {@code ZR00xx} (reportes) y {@code ZO00xx} (operaciones). Dos letras y cuatro dígitos, un
      * formato que ninguna placa real puede tener (las peruanas son tres letras y tres dígitos).
      *
@@ -54,6 +54,9 @@ public class WarehouseTestData {
      * las unidades que otra tiene vivas mientras corre.
      */
     private static final String TEST_PLATE_PATTERN = "^Z[FTRO][0-9]{4}$";
+
+    /** Por nombre y no por patron: uno de seis letras alcanzaria el codigo de una unidad real. */
+    private static final List<String> SIX_LETTER_TEST_PLATES = List.of("ZFQAAA", "ZFQAAB", "ZFQAAC");
 
     /** Nombres reales de {@code public.resource_statuses} (el catálogo de v1 tiene estas tres filas). */
     public static final String STATUS_AVAILABLE = "available";
@@ -321,6 +324,47 @@ public class WarehouseTestData {
                 .getSingleResult()).intValue()));
     }
 
+    /**
+     * Una unidad disponible con todos sus datos; los nulos quedan vacios. Una placa sin digitos (una
+     * unidad sin placa oficial) no entra en el rango del barrido: fuera de {@link #SIX_LETTER_TEST_PLATES},
+     * se borra solo por su id.
+     */
+    public int seedTractor(String plate, String brand, String model, Integer year, String detail) {
+        return trackFleetId(seededTractorIds, insertFleetUnit("public.tractors", plate, brand, model, year, null,
+            detail, true));
+    }
+
+    public int seedTrailer(String plate, String family, String detail, String brand) {
+        return seedTrailer(plate, family, detail, brand, true);
+    }
+
+    public int seedTrailer(String plate, String family, String detail, String brand, boolean isActive) {
+        return trackFleetId(seededTrailerIds, insertFleetUnit("public.trailers", plate, brand, null, null, family,
+            detail, isActive));
+    }
+
+    public int seedEscortVehicle(String plate, String brand, String model, Integer year, String detail) {
+        return trackFleetId(seededEscortVehicleIds, insertFleetUnit("public.escort_vehicles", plate, brand, model,
+            year, null, detail, true));
+    }
+
+    private int insertFleetUnit(String table, String plate, String brand, String model, Integer year, String family,
+            String detail, boolean isActive) {
+        boolean trailer = table.equals("public.trailers");
+        return QuarkusTransaction.requiringNew().call(() -> {
+            var insert = entityManager.createNativeQuery("INSERT INTO " + table + " (plate, brand, detail, status_id, "
+                    + "is_active" + (trailer ? ", family" : ", model, year") + ") VALUES (?1, ?2, ?3, ?4, ?5, ?6"
+                    + (trailer ? "" : ", CAST(?7 AS INTEGER)") + ") RETURNING id")
+                .setParameter(1, plate).setParameter(2, brand).setParameter(3, detail)
+                .setParameter(4, resourceStatusId(STATUS_AVAILABLE)).setParameter(5, isActive)
+                .setParameter(6, trailer ? family : model);
+            if (!trailer) {
+                insert.setParameter(7, year);
+            }
+            return ((Number) insert.getSingleResult()).intValue();
+        });
+    }
+
     private int trackFleetId(Set<Integer> seededIds, int id) {
         seededIds.add(id);
         return id;
@@ -407,8 +451,8 @@ public class WarehouseTestData {
     }
 
     private void deleteFleetRows(String table, Set<Integer> seededIds) {
-        entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate ~ ?1")
-            .setParameter(1, TEST_PLATE_PATTERN).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate ~ ?1 OR plate IN (?2)")
+            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
         if (seededIds.isEmpty()) {
             return;
         }

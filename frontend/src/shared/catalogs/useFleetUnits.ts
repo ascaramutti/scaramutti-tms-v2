@@ -17,9 +17,8 @@ interface UseFleetUnitsOptions {
 }
 
 /**
- * Carga las unidades de flota activas. El contrato de `/fleet-units` NO acepta
- * `q`: la flota es chica y sin paginar, así que se trae entera y el combobox
- * filtra en cliente.
+ * Carga las unidades de flota activas. Sin `q`: la flota es chica y sin
+ * paginar, así que se trae entera y el combobox filtra en cliente.
  *
  * `isActive: true` no se parametriza porque una unidad dada de baja no se puede
  * ASIGNAR: ni a un retiro de almacén ni a un viaje de operaciones. Queda un caso

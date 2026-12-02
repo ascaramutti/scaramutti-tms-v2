@@ -4,16 +4,12 @@ import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
+import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
 
-/**
- * Listado unificado de unidades de flota (GET /fleet-units). Read-only, sin
- * {@code @Transactional}. La union de los tres subtipos, los filtros y el orden los resuelve
- * {@link FleetUnitRepository#search}; el shaping al response vive en el mapper.
- */
 @ApplicationScoped
 public class FleetUnitService {
 
@@ -21,8 +17,14 @@ public class FleetUnitService {
     @Inject FleetUnitServiceMapper fleetUnitServiceMapper;
 
     public List<FleetUnitResponse> listFleetUnits(ListFleetUnitsQuery query) {
-        return fleetUnitServiceMapper.toFleetUnitResponseList(
-            fleetUnitRepository.search(query.kind(), query.isActive())
-        );
+        List<FleetUnitRow> rows = fleetUnitRepository.search(query.kind(), query.isActive());
+        List<String> words = FleetUnitSearch.words(query.q());
+        if (!words.isEmpty()) {
+            rows = rows.stream()
+                .filter(row -> FleetUnitSearch.matches(words, row.plate(), row.family(), row.detail(), row.brand(),
+                    row.model()))
+                .toList();
+        }
+        return fleetUnitServiceMapper.toFleetUnitResponseList(rows);
     }
 }

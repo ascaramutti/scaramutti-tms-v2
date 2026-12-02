@@ -1004,29 +1004,66 @@ export type WorkerResponse = {
 };
 
 /**
- * Subtipo de la flota (disyunto y total). ESCORT = vehiculo escolta.
+ * Tipo de la unidad: tracto, carreta o escolta. Toda unidad es exactamente
+ * de uno y no cambia. Cada tipo vive en su tabla (`public.tractors`,
+ * `public.trailers`, `public.escort_vehicles`) y numera por su cuenta.
+ *
  */
 export type FleetUnitKind = 'TRACTOR' | 'TRAILER' | 'ESCORT';
 
 /**
- * Referencia minima a una unidad de flota; la direccion completa es el par (kind, id).
+ * Familia de la carreta, lista cerrada y fija. En pantalla: Plataforma,
+ * Plataforma extensible, Plataforma containera, Camabaja, Camacuna y
+ * Modular. La configuración ("c/ motor 45", "containera 20") va en
+ * `detail`, la descripción.
+ *
+ */
+export type TrailerFamily = 'PLATAFORMA' | 'PLATAFORMA_EXTENSIBLE' | 'PLATAFORMA_CONTAINERA' | 'CAMABAJA' | 'CAMACUNA' | 'MODULAR';
+
+/**
+ * Referencia mínima a una unidad de flota. La dirección completa es el par
+ * `(kind, id)`.
+ *
  */
 export type FleetUnitRef = {
     kind: FleetUnitKind;
     id: number;
+    /**
+     * La placa, 6 letras o números en mayúsculas y sin guion, tal como se muestra. En una unidad sin placa oficial es su código, con la misma forma.
+     */
     plate: string;
 };
 
 /**
- * Unidad de flota unificada (GET /fleet-units). Extiende FleetUnitRef con los
- * datos del subtipo. `brand`/`model` pueden ser null (las carretas no los tienen).
- *
+ * La fila de la lista y de los combos.
  */
 export type FleetUnitResponse = FleetUnitRef & {
+    /**
+     * Calculado, no se guarda: `false` cuando `plate` no tiene ningún dígito. Entonces `plate` es el código de la unidad y no una placa. Solo de lectura
+     */
+    hasOfficialPlate: boolean;
+    /**
+     * En los tres tipos; opcional
+     */
     brand?: string | null;
+    /**
+     * La descripción libre de la unidad. En los tres tipos; opcional
+     */
+    detail?: string | null;
+    /**
+     * null en las carretas
+     */
     model?: string | null;
     /**
-     * null en las escoltas: no participan de la asignacion de viajes.
+     * null en las carretas
+     */
+    year?: number | null;
+    /**
+     * Solo en las carretas; null en tractos y escoltas.
+     */
+    trailerFamily?: 'PLATAFORMA' | 'PLATAFORMA_EXTENSIBLE' | 'PLATAFORMA_CONTAINERA' | 'CAMABAJA' | 'CAMACUNA' | 'MODULAR' | null;
+    /**
+     * Disponibilidad. Viaja como hoy y nadie la escribe; null en las escoltas.
      */
     status?: 'AVAILABLE' | 'MAINTENANCE' | 'NOT_AVAILABLE' | null;
     isActive: boolean;
@@ -4074,8 +4111,18 @@ export type ListFleetUnitsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Filtra por tipo. Omitido, los tres.
+         */
         kind?: FleetUnitKind;
+        /**
+         * `true` las activas, `false` las de baja. Omitido, todas.
+         */
         isActive?: boolean;
+        /**
+         * Una o más palabras de la placa, la familia, la descripción, la marca o el modelo. De 3 a 200 caracteres.
+         */
+        q?: string;
     };
     url: '/fleet-units';
 };
@@ -4093,6 +4140,10 @@ export type ListFleetUnitsErrors = {
      * Autenticado pero sin permisos para esta operación
      */
     403: Problem;
+    /**
+     * `kind` fuera del enum. Sin cuerpo.
+     */
+    404: unknown;
 };
 
 export type ListFleetUnitsError = ListFleetUnitsErrors[keyof ListFleetUnitsErrors];
