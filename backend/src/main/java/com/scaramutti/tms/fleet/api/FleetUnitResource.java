@@ -4,26 +4,22 @@ import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.mapper.FleetUnitResourceMapper;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.service.FleetUnitService;
+import com.scaramutti.tms.shared.util.CacheHeaders;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
+import org.jboss.resteasy.reactive.RestResponse;
 
 import java.util.List;
 
 /**
- * Listado unificado de unidades de flota (GET /fleet-units): tractos + carretas + escoltas.
- * Path PLANO (no bajo /warehouse/*): es de {@code public} y lo reutilizara Operaciones. Sin
- * creacion al vuelo DESDE ALMACEN: los trabajadores y las unidades de flota nunca se crean
- * desde el combobox de un retiro, solo se buscan. Sin paginar (flota chica). {@code kind} malformado (no matchea
- * el enum) devuelve 404 (RESTEasy, query param tipado que no parsea).
- *
- * <p>Lo consumen los dos modulos: almacen elige la unidad destino del retiro y operaciones
- * elige tracto y carreta al asignar un viaje, por eso lo alcanzan tambien {@code dispatcher}
- * (asigna recursos) y {@code sales} (registra y edita servicios).
+ * Un {@code kind} que no parsea responde 404 sin cuerpo, antes que la validacion de {@code q}:
+ * RESTEasy convierte los parametros antes de validarlos.
  */
 @Path("/fleet-units")
 @Produces(MediaType.APPLICATION_JSON)
@@ -35,12 +31,14 @@ public class FleetUnitResource {
     @GET
     @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager", "warehouse_keeper",
         "dispatcher", "sales"})
-    public List<FleetUnitResponse> listFleetUnits(
+    public RestResponse<List<FleetUnitResponse>> listFleetUnits(
         @QueryParam("kind")     FleetUnitKind kind,
-        @QueryParam("isActive") Boolean isActive
+        @QueryParam("isActive") Boolean isActive,
+        @QueryParam("q")        @Size(min = 3, max = 200) String q
     ) {
-        return fleetUnitService.listFleetUnits(
-            fleetUnitResourceMapper.toListFleetUnitsQuery(kind, isActive)
+        List<FleetUnitResponse> units = fleetUnitService.listFleetUnits(
+            fleetUnitResourceMapper.toListFleetUnitsQuery(kind, isActive, q)
         );
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(units));
     }
 }

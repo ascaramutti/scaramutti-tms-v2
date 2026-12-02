@@ -1297,22 +1297,44 @@ export const reactivateWorker = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Listar unidades de flota unificadas (tractos + carretas + escoltas)
+ * Listar las unidades de flota (tractos, carretas y escoltas)
  *
- * Vista unificada de los tres subtipos DISYUNTOS de la flota
- * (`public.tractors`, `public.trailers`, `public.escort_vehicles`). El
- * supertipo fisico `fleet_units` llega en la fase flota/RRHH; mientras tanto
- * la union se hace en codigo. Solo busqueda/seleccion, SIN creacion al vuelo
- * (RN-WH9). Sin paginar (flota chica). `id` es el id de la tabla del SUBTIPO:
- * la direccion de una unidad es el par `(kind, id)`. `kind` omitido = los
- * tres subtipos.
+ * Una sola lista para dos usos: los combos de Operaciones y de Almacén
+ * (`?kind=…&isActive=true`) y la pantalla "Flota" (con `q` y con los filtros).
+ * Sin paginar: la flota es chica. Sin creación al vuelo desde los combos: una unidad se crea solo desde "Flota".
  *
- * Lo consumen los dos modulos: almacen elige la unidad destino del retiro
- * (los tres subtipos) y operaciones elige tracto y carreta al asignar un
- * viaje (`?kind=TRACTOR` / `?kind=TRAILER`), por eso la respuesta incluye
- * `status` (disponibilidad). Las escoltas no participan de la asignacion de
- * viajes: su `status` viaja en null. Ademas de quienes asignan recursos,
- * `sales` puede consultarlos: registra y edita servicios.
+ * La dirección de una unidad es el par `(kind, id)`: cada tipo numera por su
+ * cuenta.
+ *
+ * `q` busca por palabras. Se parte por espacios y **cada palabra** tiene
+ * que estar contenida en la placa, la familia de la carreta (como se ve en
+ * pantalla: "plataforma extensible"), la descripción, la marca o el modelo
+ * de la unidad. Tienen que coincidir todas. No distingue mayúsculas, tildes
+ * ni guiones: `abc-123` encuentra `ABC123`.
+ *
+ * - `camacuna motor`: las camacunas con motor.
+ * - `camabaja`: todas las camabajas, con cualquier descripción.
+ * - `extensible`: las plataformas extensibles y toda carreta con
+ * "extensible" en la descripción.
+ * - `brazo grua`: el tracto cuya descripción dice "brazo grúa".
+ *
+ * Las palabras `con`, `de` e `y` se ignoran: `camacuna con motor` da lo
+ * mismo que `camacuna motor`. Si `q` no trae ninguna otra palabra, se
+ * busca con ellas (`con` encuentra "containera").
+ *
+ * El mínimo de 3 es de `q` entera, tal como llega: una palabra de 1 o 2
+ * letras vale (`motor 45`). Con 1 o 2 caracteres, `400 COM-001`; vacío,
+ * sin búsqueda. No busca por tipo de unidad (para eso está `kind`) ni por
+ * año. Cada palabra se busca en todos los campos: un número también puede
+ * coincidir con una placa.
+ *
+ * Orden: por tipo y, dentro, por placa.
+ *
+ * `status` (disponibilidad) viaja como hoy y nadie lo escribe: la
+ * disponibilidad queda fuera de este módulo.
+ *
+ * Orden de evaluación: `401` → `403 COM-003` → `404` sin cuerpo (`kind`
+ * fuera del enum) → `400 COM-001` (`q`) → `200`.
  *
  */
 export const listFleetUnits = <ThrowOnError extends boolean = false>(options?: Options<ListFleetUnitsData, ThrowOnError>): RequestResult<ListFleetUnitsResponses, ListFleetUnitsErrors, ThrowOnError> => (options?.client ?? client).get<ListFleetUnitsResponses, ListFleetUnitsErrors, ThrowOnError>({

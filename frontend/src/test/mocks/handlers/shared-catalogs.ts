@@ -24,6 +24,7 @@ export function fakeFleetUnit(overrides: Partial<FleetUnitResponse> = {}): Fleet
     kind: 'TRACTOR',
     id: 5,
     plate: 'ABC-123',
+    hasOfficialPlate: true,
     brand: 'Volvo',
     model: 'FH',
     isActive: true,

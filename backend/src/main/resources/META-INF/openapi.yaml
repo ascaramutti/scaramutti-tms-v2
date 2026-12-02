@@ -51,11 +51,13 @@ tags:
   - name: Operations
     description: Operaciones — servicios de transporte (viajes)
   - name: SharedCatalogs
-    description: 'Catálogos compartidos de `public` reutilizados por Almacén y Operaciones: el listado de trabajadores, la flota unificada y los conductores'
+    description: 'Catálogos compartidos de `public` reutilizados por Almacén y Operaciones: el listado de trabajadores y los conductores'
   - name: Workers
     description: 'Trabajadores: el padrón. El alta, la edición, el detalle, el cambio de estado y sus catálogos (tipos de documento y roles)'
   - name: Users
     description: Usuarios. Las cuentas del sistema; hoy trae su lista, con el trabajador, el cargo y el estado de cada una, el detalle de una cuenta, con quién la creó y la modificó, el alta con el nombre generado, y desactivarla, reactivarla y restablecer su contraseña
+  - name: Fleet
+    description: Flota. Las unidades (tractos, carretas y escoltas); hoy trae su lista, con la búsqueda por palabras
 
 # =============================================================================
 paths:
@@ -2473,31 +2475,70 @@ paths:
 
   /fleet-units:
     get:
-      tags: [SharedCatalogs]
+      tags: [Fleet]
       operationId: listFleetUnits
-      summary: Listar unidades de flota unificadas (tractos + carretas + escoltas)
+      summary: Listar las unidades de flota (tractos, carretas y escoltas)
       description: |
-        Vista unificada de los tres subtipos DISYUNTOS de la flota
-        (`public.tractors`, `public.trailers`, `public.escort_vehicles`). El
-        supertipo fisico `fleet_units` llega en la fase flota/RRHH; mientras tanto
-        la union se hace en codigo. Solo busqueda/seleccion, SIN creacion al vuelo
-        (RN-WH9). Sin paginar (flota chica). `id` es el id de la tabla del SUBTIPO:
-        la direccion de una unidad es el par `(kind, id)`. `kind` omitido = los
-        tres subtipos.
+        Una sola lista para dos usos: los combos de Operaciones y de Almacén
+        (`?kind=…&isActive=true`) y la pantalla "Flota" (con `q` y con los filtros).
+        Sin paginar: la flota es chica. Sin creación al vuelo desde los combos: una unidad se crea solo desde "Flota".
 
-        Lo consumen los dos modulos: almacen elige la unidad destino del retiro
-        (los tres subtipos) y operaciones elige tracto y carreta al asignar un
-        viaje (`?kind=TRACTOR` / `?kind=TRAILER`), por eso la respuesta incluye
-        `status` (disponibilidad). Las escoltas no participan de la asignacion de
-        viajes: su `status` viaja en null. Ademas de quienes asignan recursos,
-        `sales` puede consultarlos: registra y edita servicios.
+        La dirección de una unidad es el par `(kind, id)`: cada tipo numera por su
+        cuenta.
+
+        `q` busca por palabras. Se parte por espacios y **cada palabra** tiene
+        que estar contenida en la placa, la familia de la carreta (como se ve en
+        pantalla: "plataforma extensible"), la descripción, la marca o el modelo
+        de la unidad. Tienen que coincidir todas. No distingue mayúsculas, tildes
+        ni guiones: `abc-123` encuentra `ABC123`.
+
+        - `camacuna motor`: las camacunas con motor.
+        - `camabaja`: todas las camabajas, con cualquier descripción.
+        - `extensible`: las plataformas extensibles y toda carreta con
+          "extensible" en la descripción.
+        - `brazo grua`: el tracto cuya descripción dice "brazo grúa".
+
+        Las palabras `con`, `de` e `y` se ignoran: `camacuna con motor` da lo
+        mismo que `camacuna motor`. Si `q` no trae ninguna otra palabra, se
+        busca con ellas (`con` encuentra "containera").
+
+        El mínimo de 3 es de `q` entera, tal como llega: una palabra de 1 o 2
+        letras vale (`motor 45`). Con 1 o 2 caracteres, `400 COM-001`; vacío,
+        sin búsqueda. No busca por tipo de unidad (para eso está `kind`) ni por
+        año. Cada palabra se busca en todos los campos: un número también puede
+        coincidir con una placa.
+
+        Orden: por tipo y, dentro, por placa.
+
+        `status` (disponibilidad) viaja como hoy y nadie lo escribe: la
+        disponibilidad queda fuera de este módulo.
+
+        Orden de evaluación: `401` → `403 COM-003` → `404` sin cuerpo (`kind`
+        fuera del enum) → `400 COM-001` (`q`) → `200`.
       x-required-roles: [admin, general_manager, operations_manager, finance_manager, warehouse_keeper, dispatcher, sales]
       parameters:
-        - { name: kind, in: query, schema: { $ref: '#/components/schemas/FleetUnitKind' } }
-        - { name: isActive, in: query, schema: { type: boolean } }
+        - name: kind
+          in: query
+          description: Filtra por tipo. Omitido, los tres.
+          schema: { $ref: '#/components/schemas/FleetUnitKind' }
+        - name: isActive
+          in: query
+          description: '`true` las activas, `false` las de baja. Omitido, todas.'
+          schema: { type: boolean }
+        - name: q
+          in: query
+          description: Una o más palabras de la placa, la familia, la descripción, la marca o el modelo. De 3 a 200 caracteres.
+          schema: { type: string, minLength: 3, maxLength: 200 }
       responses:
         '200':
           description: Unidades de flota
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
           content:
             application/json:
               schema:
@@ -2506,6 +2547,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`kind` fuera del enum. Sin cuerpo.'
 
   /drivers:
     get:
@@ -5402,34 +5445,59 @@ components:
     FleetUnitKind:
       type: string
       enum: [TRACTOR, TRAILER, ESCORT]
-      description: Subtipo de la flota (disyunto y total). ESCORT = vehiculo escolta.
+      description: |
+        Tipo de la unidad: tracto, carreta o escolta. Toda unidad es exactamente
+        de uno y no cambia. Cada tipo vive en su tabla (`public.tractors`,
+        `public.trailers`, `public.escort_vehicles`) y numera por su cuenta.
+
+    TrailerFamily:
+      type: string
+      enum: [PLATAFORMA, PLATAFORMA_EXTENSIBLE, PLATAFORMA_CONTAINERA, CAMABAJA, CAMACUNA, MODULAR]
+      description: |
+        Familia de la carreta, lista cerrada y fija. En pantalla: Plataforma,
+        Plataforma extensible, Plataforma containera, Camabaja, Camacuna y
+        Modular. La configuración ("c/ motor 45", "containera 20") va en
+        `detail`, la descripción.
 
     FleetUnitRef:
       type: object
-      description: Referencia minima a una unidad de flota; la direccion completa es el par (kind, id).
+      description: |
+        Referencia mínima a una unidad de flota. La dirección completa es el par
+        `(kind, id)`.
       required: [kind, id, plate]
       properties:
         kind:  { $ref: '#/components/schemas/FleetUnitKind' }
         id:    { type: integer }
-        plate: { type: string, minLength: 6, maxLength: 6, example: 'ABC123' }
+        plate:
+          type: string
+          minLength: 6
+          maxLength: 6
+          description: 'La placa, 6 letras o números en mayúsculas y sin guion, tal como se muestra. En una unidad sin placa oficial es su código, con la misma forma.'
+          example: 'ABC123'
 
     FleetUnitResponse:
-      description: |
-        Unidad de flota unificada (GET /fleet-units). Extiende FleetUnitRef con los
-        datos del subtipo. `brand`/`model` pueden ser null (las carretas no los tienen).
+      description: La fila de la lista y de los combos.
       allOf:
         - $ref: '#/components/schemas/FleetUnitRef'
         - type: object
-          required: [isActive]
+          required: [hasOfficialPlate, isActive]
           properties:
-            brand:    { type: [string, 'null'], maxLength: 50 }
-            model:    { type: [string, 'null'], maxLength: 50 }
+            hasOfficialPlate: { type: boolean, description: 'Calculado, no se guarda: `false` cuando `plate` no tiene ningún dígito. Entonces `plate` es el código de la unidad y no una placa. Solo de lectura' }
+            brand:         { type: [string, 'null'], maxLength: 50, description: 'En los tres tipos; opcional' }
+            detail:        { type: [string, 'null'], maxLength: 100, description: 'La descripción libre de la unidad. En los tres tipos; opcional' }
+            model:         { type: [string, 'null'], maxLength: 50, description: 'null en las carretas' }
+            year:          { type: [integer, 'null'], description: 'null en las carretas' }
+            trailerFamily:
+              # Mismo dominio que TrailerFamily, inline y admitiendo null: el parser de la spec
+              # runtime no soporta el `type: 'null'` suelto que usa el contrato.
+              type: [string, 'null']
+              enum: [PLATAFORMA, PLATAFORMA_EXTENSIBLE, PLATAFORMA_CONTAINERA, CAMABAJA, CAMACUNA, MODULAR, null]
+              description: 'Solo en las carretas; null en tractos y escoltas.'
             status:
-              # Mismo dominio que FleetResourceStatus, inline y admitiendo null: el parser de
-              # la spec runtime no soporta el `type: 'null'` suelto que usa el contrato.
+              # Mismo dominio que FleetResourceStatus, inline y admitiendo null, por lo mismo.
               type: [string, 'null']
               enum: [AVAILABLE, MAINTENANCE, NOT_AVAILABLE, null]
-              description: 'null en las escoltas: no participan de la asignacion de viajes.'
+              description: 'Disponibilidad. Viaja como hoy y nadie la escribe; null en las escoltas.'
             isActive: { type: boolean }
 
     FleetResourceStatus:
