@@ -624,6 +624,16 @@ public class WarehouseTestData {
                 "DELETE FROM public.user_audit_logs WHERE user_id IN "
                     + TEST_ACCOUNTS + " OR changed_by IN "
                     + TEST_ACCOUNTS).executeUpdate();
+            // Una unidad de flota firmada por una cuenta de prueba, si una corrida cortada no llego a
+            // borrarla: se suelta la firma y la unidad la borra el barrido de la flota.
+            for (String fleetTable : List.of("public.tractors", "public.trailers", "public.escort_vehicles")) {
+                entityManager.createNativeQuery("UPDATE " + fleetTable + " SET "
+                    + "created_by = CASE WHEN created_by IN " + TEST_ACCOUNTS + " THEN NULL ELSE created_by END, "
+                    + "updated_by = CASE WHEN updated_by IN " + TEST_ACCOUNTS + " THEN NULL ELSE updated_by END, "
+                    + "deactivated_by = CASE WHEN deactivated_by IN " + TEST_ACCOUNTS
+                    + " THEN NULL ELSE deactivated_by END WHERE created_by IN " + TEST_ACCOUNTS
+                    + " OR updated_by IN " + TEST_ACCOUNTS + " OR deactivated_by IN " + TEST_ACCOUNTS).executeUpdate();
+            }
             entityManager.createNativeQuery(
                 "UPDATE public.users SET created_by = NULL WHERE created_by IN "
                     + TEST_ACCOUNTS).executeUpdate();

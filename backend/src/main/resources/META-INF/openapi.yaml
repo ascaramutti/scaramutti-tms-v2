@@ -2550,6 +2550,55 @@ paths:
         '404':
           description: '`kind` fuera del enum. Sin cuerpo.'
 
+  /fleet-units/{kind}/{id}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        description: Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+        schema: { $ref: '#/components/schemas/FleetUnitKind' }
+      - name: id
+        in: path
+        required: true
+        description: El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+        schema: { type: integer, format: int32 }
+    get:
+      tags: [Fleet]
+      operationId: getFleetUnit
+      summary: Ver una unidad de flota
+      description: |
+        La ficha de una unidad, activa o de baja: sus datos, si está activa, el
+        motivo de la baja, quién la creó (nulo en las unidades cargadas antes de
+        este módulo), quién la modificó por última vez desde la aplicación y sus
+        viajes en curso.
+
+        `activeServices` son los viajes pendientes de inicio o en ruta que tienen
+        la unidad como principal o como refuerzo, con su código y su estado, sin
+        cliente, ruta ni precio, en orden de id. Sirve para
+        avisar antes de una baja. En una escolta siempre está vacía.
+
+        Un `kind` fuera del enum o un `id` que no es un entero de 32 bits responden `404` sin
+        cuerpo; una unidad que no existe, `404 FLT-001`.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `404 FLT-001` → `200`.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager, warehouse_keeper, dispatcher, sales]
+      responses:
+        '200':
+          description: La unidad
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDetailResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /drivers:
     get:
       tags: [SharedCatalogs]
@@ -4270,6 +4319,16 @@ components:
                 instance: '/api/v1/users/999'
                 code: 'USR-001'
                 traceId: '4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d'
+            fleetUnitNotFound:
+              summary: Unidad de flota inexistente
+              value:
+                type: 'urn:tms:error:flt-001'
+                title: 'Not Found'
+                status: 404
+                detail: 'Unidad no encontrada'
+                instance: '/api/v1/fleet-units/TRACTOR/999'
+                code: 'FLT-001'
+                traceId: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
             serviceNotFound:
               summary: Servicio de transporte inexistente
               value:
@@ -5499,6 +5558,56 @@ components:
               enum: [AVAILABLE, MAINTENANCE, NOT_AVAILABLE, null]
               description: 'Disponibilidad. Viaja como hoy y nadie la escribe; null en las escoltas.'
             isActive: { type: boolean }
+
+    FleetUnitActiveService:
+      type: object
+      description: Un viaje pendiente de inicio o en ruta que tiene la unidad, como principal o como refuerzo.
+      required: [id, code, status]
+      properties:
+        id:     { type: integer, format: int64 }
+        code:   { type: string, example: 'SRV-0011' }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+
+    FleetUnitDetailResponse:
+      type: object
+      description: La ficha de una unidad.
+      required: [kind, id, plate, hasOfficialPlate, isActive, activeServices, createdAt, updatedAt]
+      properties:
+        kind:  { $ref: '#/components/schemas/FleetUnitKind' }
+        id:    { type: integer }
+        plate: { type: string, minLength: 6, maxLength: 6, example: 'ABC123' }
+        hasOfficialPlate: { type: boolean, description: 'Calculado, no se guarda: `false` cuando `plate` no tiene ningún dígito. Solo de lectura' }
+        brand:         { type: [string, 'null'], maxLength: 50 }
+        detail:        { type: [string, 'null'], maxLength: 100, description: 'La descripción libre de la unidad' }
+        model:         { type: [string, 'null'], maxLength: 50, description: 'null en las carretas' }
+        year:          { type: [integer, 'null'], description: 'null en las carretas' }
+        trailerFamily:
+          anyOf:
+            - $ref: '#/components/schemas/TrailerFamily'
+            - type: 'null'
+        isActive:      { type: boolean }
+        deactivationReason: { type: [string, 'null'], maxLength: 200, description: 'El motivo de la baja; null si está activa, y también en una unidad dada de baja por base antes de este módulo (igual que `deactivatedAt` y `deactivatedBy`)' }
+        deactivatedAt:      { type: [string, 'null'], format: date-time }
+        deactivatedBy:
+          anyOf:
+            - $ref: '#/components/schemas/UserRef'
+            - type: 'null'
+        activeServices:
+          type: array
+          description: Viajes pendientes de inicio o en ruta que la tienen. Vacía si no hay, nunca null; en una escolta, siempre vacía.
+          items: { $ref: '#/components/schemas/FleetUnitActiveService' }
+        createdBy:
+          description: 'Quién la creó; null en las unidades cargadas antes de este módulo'
+          anyOf:
+            - $ref: '#/components/schemas/UserRef'
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        updatedBy:
+          description: 'Quién la modificó por última vez; null si nadie la modificó desde la aplicación'
+          anyOf:
+            - $ref: '#/components/schemas/UserRef'
+            - type: 'null'
+        updatedAt: { type: string, format: date-time }
 
     FleetResourceStatus:
       type: string

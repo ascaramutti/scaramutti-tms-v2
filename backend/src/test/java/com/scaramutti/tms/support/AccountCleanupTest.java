@@ -8,6 +8,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -24,6 +26,8 @@ class AccountCleanupTest {
     private static final String[] KEEPERS = {"zlimpiaqueda1", "zlimpiaqueda2"};
     private static final String[] KEEPER_DOCUMENTS = {"ZLIMPQ001", "ZLIMPQ002"};
     private static final String GENERATED = "zlimpiagenerada";
+    private static final String FLEET_SIGNER = "zlimpiaflota";
+    private static final List<String> OWN_PLATES = List.of("ZF0291", "ZF0292", "ZF0293");
 
     @Inject WarehouseTestData fixtures;
     @Inject EntityManager entityManager;
@@ -31,6 +35,7 @@ class AccountCleanupTest {
     @BeforeEach
     @AfterEach
     void cleanupFixtures() {
+        QuarkusTransaction.requiringNew().run(this::deleteOwnFleet);
         QuarkusTransaction.requiringNew().run(this::deleteGenerated);
         fixtures.deleteTestWorkerDependents();
         QuarkusTransaction.requiringNew().run(() -> fixtures.deleteTestWorkers());
@@ -63,6 +68,32 @@ class AccountCleanupTest {
         assertEquals(adminId + "|null", first.createdBy() + "|" + first.updatedBy(),
             "se suelta solo la firma de la de prueba");
         assertEquals("null|" + adminId, second.createdBy() + "|" + second.updatedBy(), "en las dos columnas");
+    }
+
+    /** Una unidad que una corrida cortada dejo firmada por una cuenta de prueba no traba su borrado. */
+    @Test
+    void theCleanup_releasesTheFleetSignaturesOfTheTestAccounts_andNothingElse() {
+        int adminId = fixtures.adminId();
+        int workerId = fixtures.seedWorker("ZTESTLIM3", "Limpia", "Flota", "sales", true);
+        int testAccount = fixtures.seedUserFor(workerId, "ztestuserlimpia3", "sales");
+        int outsideThePrefix = seedAccountOutsideThePrefix("ZTESTLIM4", FLEET_SIGNER);
+        int tractor = fixtures.seedTractor("ZF0291", null, null, null, null);
+        int trailer = fixtures.seedTrailer("ZF0292", "PLATAFORMA", null, null);
+        int escort = fixtures.seedEscortVehicle("ZF0293", null, null, null, null);
+        QuarkusTransaction.requiringNew().run(() -> {
+            deactivate("public.tractors", tractor);
+            signUnit("public.tractors", tractor, testAccount, adminId, adminId);
+            signUnit("public.trailers", trailer, adminId, outsideThePrefix, null);
+            deactivate("public.escort_vehicles", escort);
+            signUnit("public.escort_vehicles", escort, adminId, adminId, testAccount);
+        });
+
+        assertDoesNotThrow(() -> fixtures.deleteTestWorkerDependents());
+
+        assertEquals(0, countOf("SELECT count(*) FROM public.users WHERE id = ?1", testAccount));
+        assertEquals("null|" + adminId + "|" + adminId, signaturesOf("public.tractors", tractor));
+        assertEquals(adminId + "|null|null", signaturesOf("public.trailers", trailer));
+        assertEquals(adminId + "|" + adminId + "|null", signaturesOf("public.escort_vehicles", escort));
     }
 
     /** El alta pone el nombre generado: la cuenta de un trabajador de prueba se va igual. */
@@ -124,9 +155,10 @@ class AccountCleanupTest {
             + String.join("', '", KEEPER_DOCUMENTS) + "')").executeUpdate();
     }
 
-    /** Lo que se prueba es la limpieza compartida: si se rompe, esta no deja la cuenta para la clase siguiente. */
+    /** Lo que se prueba es la limpieza compartida: si se rompe, esta no deja las cuentas para la clase siguiente. */
     private void deleteGenerated() {
-        String generated = "(SELECT id FROM public.users WHERE username = '" + GENERATED + "')";
+        String names = "('" + GENERATED + "', '" + FLEET_SIGNER + "')";
+        String generated = "(SELECT id FROM public.users WHERE username IN " + names + ")";
         entityManager.createNativeQuery("DELETE FROM public.worker_audit_logs WHERE changed_by IN " + generated)
             .executeUpdate();
         entityManager.createNativeQuery("DELETE FROM almacen.products WHERE created_by IN " + generated)
@@ -137,14 +169,53 @@ class AccountCleanupTest {
             .executeUpdate();
         entityManager.createNativeQuery("UPDATE public.users SET updated_by = NULL WHERE updated_by IN " + generated)
             .executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM public.users WHERE username = '" + GENERATED + "'")
-            .executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM public.users WHERE username IN " + names).executeUpdate();
     }
 
     /** Los dos son enteros de una fila sembrada, o nulos; en el texto, un nulo queda NULL. */
     private void signAccount(int accountId, Integer createdBy, Integer updatedBy) {
         entityManager.createNativeQuery("UPDATE public.users SET created_by = " + createdBy + ", updated_by = "
             + updatedBy + " WHERE id = ?1").setParameter(1, accountId).executeUpdate();
+    }
+
+    private void deactivate(String table, int unitId) {
+        entityManager.createNativeQuery("UPDATE " + table + " SET is_active = false, deactivation_reason = 'vendida', "
+                + "deactivated_at = CURRENT_TIMESTAMP WHERE id = ?1")
+            .setParameter(1, unitId).executeUpdate();
+    }
+
+    /** Como la cuenta que el alta crea con el nombre generado: de prueba por su trabajador, no por su nombre. */
+    private int seedAccountOutsideThePrefix(String document, String username) {
+        int workerId = fixtures.seedWorker(document, "Limpia", "Generada", "sales", true);
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager.createNativeQuery(
+                "INSERT INTO public.users (username, password_hash, worker_id, is_active, created_at) "
+                    + "VALUES (?1, 'ztest-no-login', ?2, true, CURRENT_TIMESTAMP) RETURNING id")
+            .setParameter(1, username).setParameter(2, workerId).getSingleResult()).intValue());
+    }
+
+    /**
+     * Solo las tres unidades del caso, por su placa: el barrido de la flota de prueba chocaria con el
+     * viaje que una corrida cortada de otra clase dejo sobre una de sus unidades.
+     */
+    private void deleteOwnFleet() {
+        for (String table : List.of("public.tractors", "public.trailers", "public.escort_vehicles")) {
+            entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate IN (?1)")
+                .setParameter(1, OWN_PLATES).executeUpdate();
+        }
+    }
+
+    private void signUnit(String table, int unitId, Integer createdBy, Integer updatedBy, Integer deactivatedBy) {
+        entityManager.createNativeQuery("UPDATE " + table + " SET created_by = CAST(?1 AS INTEGER), "
+                + "updated_by = CAST(?2 AS INTEGER), deactivated_by = CAST(?3 AS INTEGER) WHERE id = ?4")
+            .setParameter(1, createdBy).setParameter(2, updatedBy).setParameter(3, deactivatedBy)
+            .setParameter(4, unitId).executeUpdate();
+    }
+
+    private String signaturesOf(String table, int unitId) {
+        Object[] row = (Object[]) entityManager.createNativeQuery(
+                "SELECT created_by, updated_by, deactivated_by FROM " + table + " WHERE id = ?1")
+            .setParameter(1, unitId).getSingleResult();
+        return row[0] + "|" + row[1] + "|" + row[2];
     }
 
     private long trailRow(int accountId, String changeType, int changedBy) {

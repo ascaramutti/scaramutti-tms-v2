@@ -2,7 +2,13 @@ package com.scaramutti.tms.fleet.service;
 
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
+import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
+import com.scaramutti.tms.shared.repository.ServiceRepository;
+import com.scaramutti.tms.shared.repository.ServiceRepository.FleetUnitActiveServiceRow;
+import com.scaramutti.tms.shared.repository.WorkerRepository.UserRefRow;
+import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
+import com.scaramutti.tms.shared.exception.ApiException;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
@@ -16,20 +22,25 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mapstruct.factory.Mappers;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** El servicio de la lista de flota con el repositorio simulado y el mapper real. */
+/** El servicio de flota con los repositorios simulados y el mapper real. */
 @ExtendWith(MockitoExtension.class)
 class FleetUnitServiceTest {
 
     @Mock FleetUnitRepository fleetUnitRepository;
+    @Mock ServiceRepository serviceRepository;
     @InjectMocks FleetUnitService fleetUnitService;
 
     // El mapper es un colaborador REAL (impl generada por MapStruct), no un mock:
@@ -161,6 +172,57 @@ class FleetUnitServiceTest {
             fleetUnitService.listFleetUnits(new ListFleetUnitsQuery(FleetUnitKind.ESCORT, null, null));
 
         assertEquals(0, result.size());
+    }
+
+    @Test
+    void getFleetUnit_mapsTheRowWithTheKindOfThePathAndItsTrips() {
+        OffsetDateTime createdAt = OffsetDateTime.of(2026, 11, 1, 12, 0, 0, 0, ZoneOffset.UTC);
+        OffsetDateTime deactivatedAt = createdAt.plusDays(3);
+        UserRefRow creator = new UserRefRow(1, "admin", "Ada Admin", "Administrador");
+        UserRefRow editor = new UserRefRow(2, "sales", "Valeria Torres", "Ejecutivo de Ventas");
+        UserRefRow deactivator = new UserRefRow(3, "dispatcher", "Coord Ops", null);
+        when(fleetUnitRepository.findDetail(FleetUnitKind.TRAILER, 7)).thenReturn(Optional.of(new FleetUnitDetailRow(
+            7, "ZF0107", "Randon", null, null, "CAMACUNA", "c/ motor 45", false, "vendida", deactivatedAt,
+            deactivator, creator, createdAt, editor, createdAt.plusDays(2))));
+        when(serviceRepository.listActiveServicesOfFleetUnit(FleetUnitKind.TRAILER, 7))
+            .thenReturn(List.of(new FleetUnitActiveServiceRow(11L, "SRV-0011", "IN_PROGRESS")));
+
+        FleetUnitDetailResponse unit = fleetUnitService.getFleetUnit(FleetUnitKind.TRAILER, 7);
+
+        assertEquals(FleetUnitKind.TRAILER, unit.kind());
+        assertEquals(7, unit.id());
+        assertEquals("ZF0107", unit.plate());
+        assertEquals(true, unit.hasOfficialPlate());
+        assertEquals(TrailerFamily.CAMACUNA, unit.trailerFamily());
+        assertEquals("c/ motor 45", unit.detail());
+        assertEquals("Randon", unit.brand());
+        assertNull(unit.model());
+        assertNull(unit.year());
+        assertEquals(false, unit.isActive());
+        assertEquals("vendida", unit.deactivationReason());
+        assertEquals(deactivatedAt, unit.deactivatedAt());
+        assertEquals("dispatcher", unit.deactivatedBy().username());
+        assertNull(unit.deactivatedBy().position());
+        assertEquals("admin", unit.createdBy().username());
+        assertEquals(createdAt, unit.createdAt());
+        assertEquals("Valeria Torres", unit.updatedBy().fullName());
+        assertEquals(createdAt.plusDays(2), unit.updatedAt());
+        assertEquals(1, unit.activeServices().size());
+        assertEquals(11L, unit.activeServices().get(0).id());
+        assertEquals("SRV-0011", unit.activeServices().get(0).code());
+        assertEquals("IN_PROGRESS", unit.activeServices().get(0).status());
+    }
+
+    @Test
+    void getFleetUnit_aUnitThatDoesNotExist_isFlt001_withoutLookingForTrips() {
+        when(fleetUnitRepository.findDetail(FleetUnitKind.ESCORT, 9)).thenReturn(Optional.empty());
+
+        ApiException notFound = assertThrows(ApiException.class,
+            () -> fleetUnitService.getFleetUnit(FleetUnitKind.ESCORT, 9));
+
+        assertEquals("FLT-001", notFound.code());
+        assertEquals(404, notFound.status());
+        verifyNoInteractions(serviceRepository);
     }
 
     private List<Integer> ids(ListFleetUnitsQuery query) {
