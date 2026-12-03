@@ -1,6 +1,16 @@
 package com.scaramutti.tms.fleet.service;
 
+import com.scaramutti.tms.auth.security.CurrentUser;
+import com.scaramutti.tms.fleet.api.FleetUnitResource;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
+import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
+import com.scaramutti.tms.shared.repository.ResourceStatusRepository;
+import com.scaramutti.tms.shared.repository.UserRepository;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
@@ -22,10 +32,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mapstruct.factory.Mappers;
 
+import java.lang.reflect.Method;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,6 +54,10 @@ class FleetUnitServiceTest {
 
     @Mock FleetUnitRepository fleetUnitRepository;
     @Mock ServiceRepository serviceRepository;
+    @Mock UserRepository userRepository;
+    @Mock ResourceStatusRepository resourceStatusRepository;
+    @Mock FleetUnitWriteLock fleetUnitWriteLock;
+    @Mock CurrentUser currentUser;
     @InjectMocks FleetUnitService fleetUnitService;
 
     // El mapper es un colaborador REAL (impl generada por MapStruct), no un mock:
@@ -223,6 +240,35 @@ class FleetUnitServiceTest {
         assertEquals("FLT-001", notFound.code());
         assertEquals(404, notFound.status());
         verifyNoInteractions(serviceRepository);
+    }
+
+    /** Quien escribe se relee antes de escribir nada, ni de buscar el estado con que nace la unidad. */
+    @Test
+    void createFleetUnit_aWriterNoLongerEnabled_isCom003_beforeWritingAnything() {
+        when(currentUser.requireId()).thenReturn(41);
+        when(userRepository.isEnabledToWrite(41, FleetUnitService.WRITE_ROLES)).thenReturn(false);
+
+        ApiException forbidden = assertThrows(ApiException.class, () -> fleetUnitService.createFleetUnit(
+            new CreateFleetUnitCommand(FleetUnitKind.TRACTOR, "ABC123", null, null, null, null, null)));
+
+        assertEquals("COM-003", forbidden.code());
+        verifyNoInteractions(fleetUnitWriteLock, resourceStatusRepository);
+    }
+
+    @Test
+    void theWriterIsReread_withTheRolesOfEveryWriteOfTheResource() {
+        List<Method> writes = Arrays.stream(FleetUnitResource.class.getDeclaredMethods())
+            .filter(method -> method.isAnnotationPresent(POST.class) || method.isAnnotationPresent(PUT.class)
+                || method.isAnnotationPresent(PATCH.class) || method.isAnnotationPresent(DELETE.class))
+            .toList();
+
+        assertEquals(1, writes.size(), "una escritura nueva entra en esta cuenta");
+        for (Method write : writes) {
+            assertEquals(FleetUnitService.WRITE_ROLES, Set.of(write.getAnnotation(RolesAllowed.class).value()),
+                write.getName());
+        }
+        assertEquals(Set.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            FleetUnitService.WRITE_ROLES);
     }
 
     private List<Integer> ids(ListFleetUnitsQuery query) {

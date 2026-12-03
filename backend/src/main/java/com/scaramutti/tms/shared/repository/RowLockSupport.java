@@ -17,9 +17,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Tomar una fila con tope de espera, para los que escriben cuentas: el tope con su banda, las guardas
- * de lo ya cargado o pendiente, el lock antes de la lectura y la traduccion del choque. Cada llamador
- * pone su propiedad del tope, su presupuesto de esperas y su codigo. El lock es {@code FOR NO KEY
+ * Tomar una fila con tope de espera: el tope con su banda, las guardas de lo ya cargado o pendiente,
+ * el lock antes de la lectura y la traduccion del choque. Cada llamador pone su propiedad del tope, su
+ * presupuesto de esperas y su codigo. El lock es {@code FOR NO KEY
  * UPDATE}, como el de trabajadores: no choca con el {@code FOR KEY SHARE} del alta de una fila que la
  * cuenta firma. {@code WorkerRowLock} (salvo la cuenta) y el de viajes siguen con la suya (pasarlos es
  * otro refactor).
@@ -88,7 +88,8 @@ public class RowLockSupport {
         }
     }
 
-    private void applyLockTimeout(int lockTimeoutMillis) {
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void applyLockTimeout(int lockTimeoutMillis) {
         // Cero es "sin tope" para el motor: quien llame sin pasar por su banda no espera para siempre.
         if (lockTimeoutMillis <= 0) {
             throw new IllegalArgumentException("El tope del lock tiene que ser mayor que cero: " + lockTimeoutMillis);

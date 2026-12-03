@@ -57,7 +57,7 @@ tags:
   - name: Users
     description: Usuarios. Las cuentas del sistema; hoy trae su lista, con el trabajador, el cargo y el estado de cada una, el detalle de una cuenta, con quién la creó y la modificó, el alta con el nombre generado, y desactivarla, reactivarla y restablecer su contraseña
   - name: Fleet
-    description: Flota. Las unidades (tractos, carretas y escoltas); hoy trae su lista, con la búsqueda por palabras
+    description: Flota. Las unidades (tractos, carretas y escoltas)
 
 # =============================================================================
 paths:
@@ -2510,8 +2510,9 @@ paths:
 
         Orden: por tipo y, dentro, por placa.
 
-        `status` (disponibilidad) viaja como hoy y nadie lo escribe: la
-        disponibilidad queda fuera de este módulo.
+        `status` (disponibilidad) viaja como hoy: ningún cuerpo lo escribe y el
+        alta deja la unidad disponible. La disponibilidad queda fuera de este
+        módulo.
 
         Orden de evaluación: `401` → `403 COM-003` → `404` sin cuerpo (`kind`
         fuera del enum) → `400 COM-001` (`q`) → `200`.
@@ -2549,6 +2550,78 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404':
           description: '`kind` fuera del enum. Sin cuerpo.'
+    post:
+      tags: [Fleet]
+      operationId: createFleetUnit
+      summary: Crear una unidad de flota
+      description: |
+        Crea un tracto, una carreta o una escolta. Queda activa y los combos de
+        Operaciones y de Almacén la ofrecen desde la siguiente lectura.
+
+        **Placa.** Obligatoria. Se quitan los espacios y los saltos de línea de
+        cualquier tipo y el guion (`-`), y se pasa a mayúsculas: `abc-123` se
+        guarda `ABC123`. Otra raya o un carácter invisible no se quitan. Tiene que quedar en 6 letras o
+        números, con **al menos un dígito**; si no, `400 COM-001`. No se repite
+        en ningún tipo, esté la otra unidad activa o de baja: `409 FLT-002`.
+
+        No se crean unidades sin placa oficial: como la placa lleva un dígito,
+        la respuesta trae `hasOfficialPlate` en `true`. Ese campo se calcula de
+        la placa; si el cuerpo lo trae, se ignora.
+
+        **Por tipo.** `brand` y `detail` (la descripción), opcionales en los
+        tres. `TRACTOR` y `ESCORT`: además `model` y `year`, opcionales;
+        `trailerFamily` no se envía. `TRAILER`: `trailerFamily` obligatoria;
+        `model` y `year` no se envían. Un campo que no es del tipo es `400
+        COM-001`. Una familia fuera de la lista es `400 FLT-005`.
+
+        Marca, modelo y descripción se recortan (también los espacios, saltos y
+        caracteres invisibles de Unicode) y, en blanco, se guardan nulos (en una
+        carreta, un modelo en blanco cuenta como no enviado). El tope de cada
+        texto se mide tal como llega. Un texto con el carácter nulo es `400
+        COM-001`.
+
+        `createdBy` es quien tiene la sesión: no viaja en el cuerpo. Tampoco
+        `isActive`. Deja una fila `CREATED` en el rastro.
+
+        Si la escritura no consigue lo que necesita dentro del tope de espera
+        (en la práctica, la placa que está escribiendo otra operación), `409
+        FLT-007`: es transitorio y no entra en la cadena de abajo.
+
+        Orden: `401` → `403 COM-003` → `400 COM-001` → `400 FLT-005` → `403
+        COM-003` (quien escribe, releído de la base: cuenta y trabajador activos
+        y un cargo de los cuatro) → `409 FLT-002` → `201`. Un cuerpo que no se
+        puede leer (un `kind` fuera del enum, un `year` que no es un número) sale
+        como `400` sin cuerpo `Problem`.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetUnitCreateRequest' }
+            examples:
+              tractor:
+                summary: Un tracto con descripción
+                value: { kind: TRACTOR, plate: 'abc-123', brand: 'Volvo', model: 'FH', year: 2019, detail: 'brazo grúa' }
+              trailer:
+                summary: Una carreta con descripción y marca
+                value: { kind: TRAILER, plate: 'abc-123', trailerFamily: CAMACUNA, detail: 'c/ motor 45', brand: 'Randon' }
+      responses:
+        '201':
+          description: La unidad creada, con la forma de su ficha
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDetailResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /fleet-units/{kind}/{id}:
     parameters:
@@ -4038,6 +4111,16 @@ components:
                 instance: '/api/v1/users/12/reactivate'
                 code: 'USR-006'
                 traceId: '9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c'
+            fleetTrailerFamilyUnknown:
+              summary: La familia de la carreta no está en la lista
+              value:
+                type: 'urn:tms:error:flt-005'
+                title: 'Bad Request'
+                status: 400
+                detail: 'El tipo de carreta no está en la lista'
+                instance: '/api/v1/fleet-units'
+                code: 'FLT-005'
+                traceId: '5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8a9b'
 
     Forbidden:
       description: Autenticado pero sin permisos para esta operación
@@ -4282,6 +4365,26 @@ components:
                 instance: '/api/v1/quotations/142'
                 code: 'QUO-006'
                 traceId: 'a0b1c2d3-4e5f-6a7b-8c9d-0e1f2a3b4c5d'
+            fleetPlateTaken:
+              summary: La placa ya existe en otra unidad, de cualquier tipo, activa o de baja
+              value:
+                type: 'urn:tms:error:flt-002'
+                title: 'Conflict'
+                status: 409
+                detail: 'Ya existe una unidad con esa placa'
+                instance: '/api/v1/fleet-units'
+                code: 'FLT-002'
+                traceId: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
+            fleetUnitBusy:
+              summary: Otra operación retiene la unidad o la placa (conflicto transitorio)
+              value:
+                type: 'urn:tms:error:flt-007'
+                title: 'Conflict'
+                status: 409
+                detail: 'La unidad está siendo modificada por otra operación'
+                instance: '/api/v1/fleet-units'
+                code: 'FLT-007'
+                traceId: '7a8b9c0d-1e2f-4a3b-4c5d-6e7f8a9b0c1d'
 
     NotFound:
       description: Recurso no encontrado
@@ -5556,7 +5659,7 @@ components:
               # Mismo dominio que FleetResourceStatus, inline y admitiendo null, por lo mismo.
               type: [string, 'null']
               enum: [AVAILABLE, MAINTENANCE, NOT_AVAILABLE, null]
-              description: 'Disponibilidad. Viaja como hoy y nadie la escribe; null en las escoltas.'
+              description: 'Disponibilidad. Ningún cuerpo la escribe y el alta la deja disponible; null en las escoltas.'
             isActive: { type: boolean }
 
     FleetUnitActiveService:
@@ -5608,6 +5711,29 @@ components:
             - $ref: '#/components/schemas/UserRef'
             - type: 'null'
         updatedAt: { type: string, format: date-time }
+
+    FleetUnitCreateRequest:
+      type: object
+      description: |
+        Alta de una unidad. Los campos que no son del tipo no se envían: si
+        llegan, `400 COM-001`.
+      required: [kind, plate]
+      properties:
+        kind: { $ref: '#/components/schemas/FleetUnitKind' }
+        plate:
+          type: string
+          maxLength: 20
+          description: 'Se quitan los espacios y el guion (`-`) y se pasa a mayúsculas; tiene que quedar en 6 letras o números, con al menos un dígito.'
+          example: 'abc-123'
+        brand: { type: [string, 'null'], maxLength: 50, description: 'En los tres tipos; opcional' }
+        detail: { type: [string, 'null'], maxLength: 100, description: 'La descripción, en los tres tipos; opcional. Texto libre: un brazo grúa en un tracto, la configuración de una carreta.' }
+        model: { type: [string, 'null'], maxLength: 50, description: 'Solo tractos y escoltas' }
+        year: { type: [integer, 'null'], minimum: 1950, description: 'Solo tractos y escoltas. Entre 1950 y el año en curso más uno.' }
+        trailerFamily:
+          description: 'Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.'
+          anyOf:
+            - $ref: '#/components/schemas/TrailerFamily'
+            - type: 'null'
 
     FleetResourceStatus:
       type: string

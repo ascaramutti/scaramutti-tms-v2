@@ -4,8 +4,14 @@ import com.scaramutti.tms.shared.exception.ApiError;
 
 public enum FleetError implements ApiError {
 
-    NOT_FOUND ("FLT-001", 404, "Not Found",
-        "Unidad no encontrada");
+    NOT_FOUND              ("FLT-001", 404, "Not Found",
+        "Unidad no encontrada"),
+    PLATE_TAKEN            ("FLT-002", 409, "Conflict",
+        "Ya existe una unidad con esa placa"),
+    TRAILER_FAMILY_UNKNOWN ("FLT-005", 400, "Bad Request",
+        "El tipo de carreta no está en la lista"),
+    UNIT_BUSY              ("FLT-007", 409, "Conflict",
+        "La unidad está siendo modificada por otra operación");
 
     private final String code;
     private final int status;

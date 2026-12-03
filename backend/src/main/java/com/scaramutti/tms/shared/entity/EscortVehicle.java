@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.OffsetDateTime;
 
@@ -19,6 +20,9 @@ import java.time.OffsetDateTime;
  * traeria con cada unidad una cuenta, con su trabajador y su cargo.
  */
 @Entity
+// Sin esto, todo UPDATE nombra la placa: dispara la comprobacion de placa unica y espera a una
+// asignacion en curso sobre la unidad.
+@DynamicUpdate
 @Table(name = "escort_vehicles", schema = "public")
 public class EscortVehicle {
 
