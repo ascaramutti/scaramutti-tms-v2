@@ -1,5 +1,6 @@
 package com.scaramutti.tms.shared.repository;
 
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.operations.model.ServiceStatus;
 import com.scaramutti.tms.operations.service.cmd.ListServicesQuery;
 import com.scaramutti.tms.shared.entity.Service;
@@ -339,4 +340,31 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
         return list("createdBy = ?1 AND clientId = ?2 AND origin = ?3 AND destination = ?4 AND createdAt >= ?5",
             createdBy, clientId, origin, destination, cutoff);
     }
+
+    /** En curso es retener recursos, como en el conflicto de una asignacion. */
+    public List<FleetUnitActiveServiceRow> listActiveServicesOfFleetUnit(FleetUnitKind kind, Integer unitId) {
+        if (kind == FleetUnitKind.ESCORT) {
+            return List.of();
+        }
+        String column = kind == FleetUnitKind.TRACTOR ? "tractor_id" : "trailer_id";
+        String sql = "SELECT s.id, s.code, s.status FROM operaciones.services s "
+            + "WHERE s.status IN (:statuses) AND (s." + column + " = :unitId OR EXISTS ("
+            + "SELECT 1 FROM operaciones.service_assignments a WHERE a.service_id = s.id AND a." + column
+            + " = :unitId)) ORDER BY s.id";
+
+        Query query = entityManager.createNativeQuery(sql, Tuple.class);
+        query.setParameter("statuses", ServiceResourceConflictRepository.RESOURCE_HOLDING_STATUSES.stream()
+            .map(ServiceStatus::name).toList());
+        query.setParameter("unitId", unitId);
+
+        @SuppressWarnings("unchecked")
+        List<Tuple> rows = query.getResultList();
+        return rows.stream()
+            .map(row -> new FleetUnitActiveServiceRow(
+                ((Number) row.get(0)).longValue(), (String) row.get(1), (String) row.get(2)))
+            .toList();
+    }
+
+    /** El estado es el texto de la base: quien lee la flota no importa los estados de un viaje. */
+    public record FleetUnitActiveServiceRow(Long id, String code, String status) {}
 }
