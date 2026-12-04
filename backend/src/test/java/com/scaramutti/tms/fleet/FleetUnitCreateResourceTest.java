@@ -575,6 +575,8 @@ class FleetUnitCreateResourceTest {
         create(writer.token(), body("TRACTOR", "ZFQAAA", Map.of())).statusCode(400).body("code", equalTo("COM-001"));
         create(writer.token(), body("TRACTOR", "ZF0668", Map.of("year", Year.now(DateUtils.LIMA).getValue() + 2)))
             .statusCode(400).body("code", equalTo("COM-001"));
+        create(writer.token(), body("TRAILER", "ZF0668", Map.of())).statusCode(400).body("code", equalTo("COM-001"))
+            .body("detail", equalTo("Una carreta lleva su tipo"));
         create(writer.token(), body("TRAILER", "ZF0668", Map.of("trailerFamily", "CARRETA"))).statusCode(400)
             .body("code", equalTo("FLT-005"));
         create(writer.token(), body("TRACTOR", "ZF0667", Map.of())).statusCode(403).body("code", equalTo("COM-003"));

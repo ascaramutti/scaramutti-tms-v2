@@ -10,6 +10,8 @@ public enum FleetError implements ApiError {
         "Ya existe una unidad con esa placa"),
     PLATE_CHANGE_REASON_REQUIRED ("FLT-003", 400, "Bad Request",
         "Cambiar la placa exige un motivo de al menos 3 caracteres"),
+    DEACTIVATION_REASON_REQUIRED ("FLT-004", 400, "Bad Request",
+        "Dar de baja exige un motivo de al menos 3 caracteres"),
     TRAILER_FAMILY_UNKNOWN ("FLT-005", 400, "Bad Request",
         "El tipo de carreta no está en la lista"),
     UNIT_BUSY              ("FLT-007", 409, "Conflict",

@@ -1195,6 +1195,13 @@ export type FleetUnitUpdateRequest = {
     trailerFamily?: TrailerFamily | null;
 };
 
+export type FleetUnitDeactivateRequest = {
+    /**
+     * Al menos 3 caracteres después de recortar; si falta o es más corto, `400 FLT-004`. Más de 200, o con el carácter nulo, `400 COM-001`.
+     */
+    reason?: string;
+};
+
 /**
  * Disponibilidad del recurso (unidad de flota o conductor), en mayusculas
  * como el resto de los enums de la API. Donde el recurso puede no tenerla
@@ -4411,6 +4418,56 @@ export type UpdateFleetUnitResponses = {
 };
 
 export type UpdateFleetUnitResponse = UpdateFleetUnitResponses[keyof UpdateFleetUnitResponses];
+
+export type DeactivateFleetUnitData = {
+    body: FleetUnitDeactivateRequest;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/deactivate';
+};
+
+export type DeactivateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type DeactivateFleetUnitError = DeactivateFleetUnitErrors[keyof DeactivateFleetUnitErrors];
+
+export type DeactivateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type DeactivateFleetUnitResponse = DeactivateFleetUnitResponses[keyof DeactivateFleetUnitResponses];
 
 export type ListDriversData = {
     body?: never;

@@ -4,6 +4,7 @@ import com.scaramutti.tms.auth.security.CurrentUser;
 import com.scaramutti.tms.fleet.api.FleetUnitResource;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
+import com.scaramutti.tms.fleet.service.cmd.DeactivateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.UpdateFleetUnitCommand;
 import com.scaramutti.tms.shared.repository.EscortVehicleRepository;
 import com.scaramutti.tms.shared.repository.TractorRepository;
@@ -287,13 +288,46 @@ class FleetUnitServiceTest {
     }
 
     @Test
+    void deactivateFleetUnit_aMissingReason_isFlt004_beforeLookingForTheUnit() {
+        ApiException reasonRequired = assertThrows(ApiException.class, () -> fleetUnitService.deactivateFleetUnit(
+            new DeactivateFleetUnitCommand(FleetUnitKind.TRACTOR, 9, "ab")));
+
+        assertEquals("FLT-004", reasonRequired.code());
+        verifyNoInteractions(tractorRepository, userRepository, fleetUnitWriteLock);
+    }
+
+    @Test
+    void deactivateFleetUnit_aUnitThatDoesNotExist_isFlt001_beforeRereadingTheWriter() {
+        when(tractorRepository.count("id", 9)).thenReturn(0L);
+
+        ApiException notFound = assertThrows(ApiException.class, () -> fleetUnitService.deactivateFleetUnit(
+            new DeactivateFleetUnitCommand(FleetUnitKind.TRACTOR, 9, "Vendida")));
+
+        assertEquals("FLT-001", notFound.code());
+        verifyNoInteractions(userRepository, fleetUnitWriteLock, trailerRepository, escortVehicleRepository);
+    }
+
+    @Test
+    void deactivateFleetUnit_aWriterNoLongerEnabled_isCom003_beforeTakingTheRow() {
+        when(trailerRepository.count("id", 5)).thenReturn(1L);
+        when(currentUser.requireId()).thenReturn(41);
+        when(userRepository.isEnabledToWrite(41, FleetUnitService.WRITE_ROLES)).thenReturn(false);
+
+        ApiException forbidden = assertThrows(ApiException.class, () -> fleetUnitService.deactivateFleetUnit(
+            new DeactivateFleetUnitCommand(FleetUnitKind.TRAILER, 5, "Vendida")));
+
+        assertEquals("COM-003", forbidden.code());
+        verifyNoInteractions(fleetUnitWriteLock);
+    }
+
+    @Test
     void theWriterIsReread_withTheRolesOfEveryWriteOfTheResource() {
         List<Method> writes = Arrays.stream(FleetUnitResource.class.getDeclaredMethods())
             .filter(method -> method.isAnnotationPresent(POST.class) || method.isAnnotationPresent(PUT.class)
                 || method.isAnnotationPresent(PATCH.class) || method.isAnnotationPresent(DELETE.class))
             .toList();
 
-        assertEquals(2, writes.size(), "una escritura nueva entra en esta cuenta");
+        assertEquals(3, writes.size(), "una escritura nueva entra en esta cuenta");
         for (Method write : writes) {
             assertEquals(FleetUnitService.WRITE_ROLES, Set.of(write.getAnnotation(RolesAllowed.class).value()),
                 write.getName());

@@ -1,6 +1,7 @@
 package com.scaramutti.tms.fleet.api;
 
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
+import com.scaramutti.tms.fleet.dto.FleetUnitDeactivateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitUpdateRequest;
@@ -85,5 +86,19 @@ public class FleetUnitResource {
         FleetUnitDetailResponse updated = fleetUnitService.updateFleetUnit(
             fleetUnitResourceMapper.toUpdateFleetUnitCommand(kind, id, fleetUnitUpdateRequest));
         return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(updated));
+    }
+
+    @POST
+    @Path("/{kind}/{id}/deactivate")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDetailResponse> deactivateFleetUnit(
+        @PathParam("kind") FleetUnitKind kind,
+        @PathParam("id")   Integer id,
+        @Valid @NotNull FleetUnitDeactivateRequest fleetUnitDeactivateRequest
+    ) {
+        FleetUnitDetailResponse deactivated = fleetUnitService.deactivateFleetUnit(
+            fleetUnitResourceMapper.toDeactivateFleetUnitCommand(kind, id, fleetUnitDeactivateRequest));
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(deactivated));
     }
 }

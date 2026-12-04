@@ -437,6 +437,22 @@ class PublishedContractTest {
         assertEquals(List.of("plate"), contract.getList("components.schemas.FleetUnitUpdateRequest.required"));
     }
 
+    /** El motivo no va en {@code required}: sin el, la baja responde con su codigo y no como cuerpo invalido. */
+    @Test
+    void publishedContract_declaresWhoDeactivatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String post = "paths.'/fleet-units/{kind}/{id}/deactivate'.post.";
+        assertEquals("deactivateFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+        assertEquals(true, contract.getBoolean(post + "requestBody.required"));
+        assertThat(contract.get("components.schemas.FleetUnitDeactivateRequest.required"), nullValue());
+        assertEquals(200, contract.getInt("components.schemas.FleetUnitDeactivateRequest.properties.reason.maxLength"));
+        assertEquals("#/components/responses/BadRequest", contract.getString(post + "responses.'400'.$ref"));
+        assertEquals("FLT-004", contract.getString("components.responses.BadRequest.content."
+            + "'application/problem+json'.examples.fleetDeactivationReasonRequired.value.code"));
+    }
+
     /**
      * Desactivar una cuenta: quién la desactiva, sus respuestas de error con los ejemplos de los tres
      * códigos que estrena, las cabeceras de caché y que responde con el detalle de la cuenta.

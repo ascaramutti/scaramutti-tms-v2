@@ -2182,6 +2182,68 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /fleet-units/{kind}/{id}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/FleetKind'
+      - $ref: '#/components/parameters/FleetUnitId'
+    post:
+      tags: [Fleet]
+      operationId: deactivateFleetUnit
+      summary: Dar de baja una unidad de flota
+      description: |
+        Marca la unidad de baja, con su motivo, quién y cuándo. Una unidad de
+        baja no se ofrece en los combos ni se acepta en viajes ni en retiros
+        nuevos; los que ya la tenían la siguen mostrando.
+
+        El motivo es obligatorio: al menos 3 caracteres después de recortar; si
+        falta o es más corto, `400 FLT-004`. Sin cuerpo, `400 COM-001`.
+
+        **Con viajes en curso se permite igual.** La respuesta trae en
+        `activeServices` los viajes pendientes de inicio o en ruta que la
+        tienen. No existe una operación para cambiarles el tracto o la carreta.
+
+        Rastro: una fila `DEACTIVATED` con el motivo. `updatedBy` y
+        `deactivatedBy` pasan a ser quien tiene la sesión. Idempotente: sobre
+        una unidad ya de baja responde `200` sin cambio, sin fila de rastro y
+        sin tocar el motivo guardado, ni `updatedBy` ni `updatedAt`. No existe
+        borrar.
+
+        Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+        del tope (otra operación retiene la unidad, o la cuenta de quien
+        firma), `409 FLT-007`: es transitorio y no entra en la cadena de abajo.
+        Un viaje o un retiro de almacén que se está guardando con la unidad no
+        la retiene para la baja.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `400 COM-001` → `400
+        FLT-004` → `404 FLT-001` → `403 COM-003` (quien escribe, releído de la
+        base) → `200`. Un cuerpo que no se puede leer sale como `400` sin cuerpo
+        `Problem`, antes que el `404` de una ruta mal formada.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetUnitDeactivateRequest' }
+            example: { reason: 'Vendida' }
+      responses:
+        '200':
+          description: La unidad, con la forma de su ficha
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDetailResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /drivers:
     get:
       tags: [SharedCatalogs]
@@ -4517,6 +4579,16 @@ components:
                 instance: '/api/v1/fleet-units/TRAILER/12'
                 code: 'FLT-003'
                 traceId: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f'
+            fleetDeactivationReasonRequired:
+              summary: Dar de baja sin motivo
+              value:
+                type: 'urn:tms:error:flt-004'
+                title: 'Bad Request'
+                status: 400
+                detail: 'Dar de baja exige un motivo de al menos 3 caracteres'
+                instance: '/api/v1/fleet-units/TRACTOR/5/deactivate'
+                code: 'FLT-004'
+                traceId: '4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f8a'
             fleetTrailerFamilyUnknown:
               summary: La familia de la carreta no está en la lista
               value:
@@ -5870,6 +5942,15 @@ components:
           anyOf:
             - $ref: '#/components/schemas/TrailerFamily'
             - type: 'null'
+
+    FleetUnitDeactivateRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          description: 'Al menos 3 caracteres después de recortar; si falta o es más corto, `400 FLT-004`. Más de 200, o con el carácter nulo, `400 COM-001`.'
+          example: 'Vendida'
 
     FleetResourceStatus:
       type: string

@@ -1198,6 +1198,21 @@ class ServiceAssignmentResourceTest {
         assign(id, payload).body("status", equalTo("PENDING_START"));
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "TRACTOR,tractorId,El tracto indicado no existe o está inactivo",
+        "TRAILER,trailerId,La carreta indicada no existe o está inactiva"
+    })
+    void assign_aUnitDeactivatedThroughTheFleet_returns400(String kind, String field, String expectedDetail) {
+        long id = createService();
+        Map<String, Object> payload = assignmentPayload();
+        given().header("Authorization", "Bearer " + adminToken).contentType(ContentType.JSON)
+            .body(Map.of("reason", "Vendida"))
+            .when().post("/fleet-units/" + kind + "/" + payload.get(field) + "/deactivate").then().statusCode(200);
+
+        assignExpecting(id, payload, 400).body("code", equalTo("COM-001")).body("detail", equalTo(expectedDetail));
+    }
+
     @Test
     void assign_whenRejectedByAnInvalidResource_writesNothing() {
         long id = createService();
