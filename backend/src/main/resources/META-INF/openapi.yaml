@@ -2671,6 +2671,82 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Fleet]
+      operationId: updateFleetUnit
+      summary: Editar una unidad de flota y corregir su placa
+      description: |
+        Reemplaza los datos de la unidad: un opcional ausente queda vacío. El
+        tipo va en la ruta y no cambia; el estado tampoco, ni `isActive`, que no
+        viajan en el cuerpo. Una unidad de baja también se edita.
+
+        La placa, los campos de cada tipo y los textos se validan y se recortan
+        como en el alta, salvo el dígito de la placa, que se exige solo si la
+        placa cambia.
+
+        **Cambiar la placa pide motivo.** Hay cambio si la placa normalizada es
+        distinta de la guardada. Sin `plateChangeReason`, o con menos de 3
+        caracteres después de recortarlo, `400 FLT-003`. La placa nueva lleva al
+        menos un dígito; si no, `400 COM-001`. No se repite en ningún tipo, esté
+        la otra unidad activa o de baja: `409 FLT-002`. Sin cambio de placa, el
+        motivo se ignora, aunque su tope de 200 y el carácter nulo valen igual.
+
+        **Unidad sin placa oficial** (`hasOfficialPlate` en `false`). Se edita
+        mandando su código tal cual en `plate`: no hay cambio y no se mide el
+        dígito. Cuando llega la placa, se manda en `plate` con su motivo: como
+        lleva un dígito, la respuesta trae `hasOfficialPlate` en `true`.
+
+        Rastro: una fila `FIELD_EDIT` por cada dato que cambió (marca, modelo,
+        año, tipo de carreta o descripción) y una `PLATE_CHANGED` con la placa
+        anterior, la nueva y el motivo. `updatedBy` pasa a ser quien tiene la
+        sesión. Sin ningún cambio, `200` sin filas y sin mover `updatedBy` ni
+        `updatedAt`.
+
+        Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+        del tope (otra operación la retiene; si cambia la placa, también un
+        viaje o un retiro de almacén que se está guardando con ella en ese
+        momento, u otra operación que está escribiendo la placa nueva),
+        `409 FLT-007`: es transitorio y no entra en
+        la cadena de abajo. Sin `If-Match`: si dos personas editan, queda la
+        última.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `400 COM-001` → `400
+        FLT-005` → `404 FLT-001` → `403 COM-003` (quien escribe, releído de la
+        base) → `400 COM-001` (placa nueva sin dígito) → `400 FLT-003` → `409
+        FLT-002` → `200`. Un cuerpo que no se puede leer (un `year` que no es un
+        número) sale como `400` sin cuerpo `Problem`, antes que el `404` de una
+        ruta mal formada.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetUnitUpdateRequest' }
+            examples:
+              tractor:
+                summary: Un tracto sin cambio de placa
+                value: { plate: 'ABC123', brand: 'Volvo', model: 'FH', year: 2019, detail: 'brazo grúa' }
+              plateArrived:
+                summary: Llegó la placa de una carreta sin placa oficial (sin marca ni descripción, que quedan vacías)
+                value: { plate: 'abc-123', plateChangeReason: 'Llegó la placa del trámite', trailerFamily: MODULAR }
+      responses:
+        '200':
+          description: La unidad, con la forma de su ficha
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDetailResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /drivers:
     get:
@@ -4111,6 +4187,16 @@ components:
                 instance: '/api/v1/users/12/reactivate'
                 code: 'USR-006'
                 traceId: '9f0a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c'
+            fleetPlateChangeReasonRequired:
+              summary: Cambiar la placa sin motivo
+              value:
+                type: 'urn:tms:error:flt-003'
+                title: 'Bad Request'
+                status: 400
+                detail: 'Cambiar la placa exige un motivo de al menos 3 caracteres'
+                instance: '/api/v1/fleet-units/TRAILER/12'
+                code: 'FLT-003'
+                traceId: '3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f'
             fleetTrailerFamilyUnknown:
               summary: La familia de la carreta no está en la lista
               value:
@@ -5727,6 +5813,33 @@ components:
           example: 'abc-123'
         brand: { type: [string, 'null'], maxLength: 50, description: 'En los tres tipos; opcional' }
         detail: { type: [string, 'null'], maxLength: 100, description: 'La descripción, en los tres tipos; opcional. Texto libre: un brazo grúa en un tracto, la configuración de una carreta.' }
+        model: { type: [string, 'null'], maxLength: 50, description: 'Solo tractos y escoltas' }
+        year: { type: [integer, 'null'], minimum: 1950, description: 'Solo tractos y escoltas. Entre 1950 y el año en curso más uno.' }
+        trailerFamily:
+          description: 'Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.'
+          anyOf:
+            - $ref: '#/components/schemas/TrailerFamily'
+            - type: 'null'
+
+    FleetUnitUpdateRequest:
+      type: object
+      description: |
+        Edición por reemplazo: un opcional ausente queda vacío. Mismos campos por
+        tipo que el alta; el tipo va en la ruta.
+      required: [plate]
+      properties:
+        plate:
+          type: string
+          maxLength: 20
+          description: 'Normalizada como en el alta. Una unidad sin placa oficial manda el código que ya tiene. Si cambia, la nueva lleva al menos un dígito.'
+          example: 'abc-123'
+        plateChangeReason:
+          type: [string, 'null']
+          maxLength: 200
+          description: 'Obligatorio solo si cambia la placa: al menos 3 caracteres después de recortar. Sin cambio de placa se ignora, pero el tope de 200 y el carácter nulo valen igual.'
+          example: 'Llegó la placa del trámite'
+        brand: { type: [string, 'null'], maxLength: 50, description: 'En los tres tipos; opcional' }
+        detail: { type: [string, 'null'], maxLength: 100, description: 'La descripción, en los tres tipos; opcional' }
         model: { type: [string, 'null'], maxLength: 50, description: 'Solo tractos y escoltas' }
         year: { type: [integer, 'null'], minimum: 1950, description: 'Solo tractos y escoltas. Entre 1950 y el año en curso más uno.' }
         trailerFamily:

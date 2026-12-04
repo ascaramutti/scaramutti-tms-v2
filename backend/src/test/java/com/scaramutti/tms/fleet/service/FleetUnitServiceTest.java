@@ -4,6 +4,10 @@ import com.scaramutti.tms.auth.security.CurrentUser;
 import com.scaramutti.tms.fleet.api.FleetUnitResource;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
+import com.scaramutti.tms.fleet.service.cmd.UpdateFleetUnitCommand;
+import com.scaramutti.tms.shared.repository.EscortVehicleRepository;
+import com.scaramutti.tms.shared.repository.TractorRepository;
+import com.scaramutti.tms.shared.repository.TrailerRepository;
 import com.scaramutti.tms.shared.repository.ResourceStatusRepository;
 import com.scaramutti.tms.shared.repository.UserRepository;
 import jakarta.annotation.security.RolesAllowed;
@@ -58,6 +62,9 @@ class FleetUnitServiceTest {
     @Mock ResourceStatusRepository resourceStatusRepository;
     @Mock FleetUnitWriteLock fleetUnitWriteLock;
     @Mock CurrentUser currentUser;
+    @Mock TractorRepository tractorRepository;
+    @Mock TrailerRepository trailerRepository;
+    @Mock EscortVehicleRepository escortVehicleRepository;
     @InjectMocks FleetUnitService fleetUnitService;
 
     // El mapper es un colaborador REAL (impl generada por MapStruct), no un mock:
@@ -256,13 +263,37 @@ class FleetUnitServiceTest {
     }
 
     @Test
+    void updateFleetUnit_aUnitThatDoesNotExist_isFlt001_beforeRereadingTheWriter() {
+        when(trailerRepository.count("id", 9)).thenReturn(0L);
+
+        ApiException notFound = assertThrows(ApiException.class, () -> fleetUnitService.updateFleetUnit(
+            new UpdateFleetUnitCommand(FleetUnitKind.TRAILER, 9, "ZF0701", null, null, null, null, null, "CAMACUNA")));
+
+        assertEquals("FLT-001", notFound.code());
+        verifyNoInteractions(userRepository, fleetUnitWriteLock, tractorRepository, escortVehicleRepository);
+    }
+
+    @Test
+    void updateFleetUnit_aWriterNoLongerEnabled_isCom003_beforeTakingTheRow() {
+        when(escortVehicleRepository.count("id", 5)).thenReturn(1L);
+        when(currentUser.requireId()).thenReturn(41);
+        when(userRepository.isEnabledToWrite(41, FleetUnitService.WRITE_ROLES)).thenReturn(false);
+
+        ApiException forbidden = assertThrows(ApiException.class, () -> fleetUnitService.updateFleetUnit(
+            new UpdateFleetUnitCommand(FleetUnitKind.ESCORT, 5, "ZF0702", null, null, null, null, null, null)));
+
+        assertEquals("COM-003", forbidden.code());
+        verifyNoInteractions(fleetUnitWriteLock);
+    }
+
+    @Test
     void theWriterIsReread_withTheRolesOfEveryWriteOfTheResource() {
         List<Method> writes = Arrays.stream(FleetUnitResource.class.getDeclaredMethods())
             .filter(method -> method.isAnnotationPresent(POST.class) || method.isAnnotationPresent(PUT.class)
                 || method.isAnnotationPresent(PATCH.class) || method.isAnnotationPresent(DELETE.class))
             .toList();
 
-        assertEquals(1, writes.size(), "una escritura nueva entra en esta cuenta");
+        assertEquals(2, writes.size(), "una escritura nueva entra en esta cuenta");
         for (Method write : writes) {
             assertEquals(FleetUnitService.WRITE_ROLES, Set.of(write.getAnnotation(RolesAllowed.class).value()),
                 write.getName());

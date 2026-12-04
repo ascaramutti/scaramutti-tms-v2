@@ -2,7 +2,12 @@ package com.scaramutti.tms.fleet.model;
 
 public enum FleetUnitAuditField {
 
-    PLATE ("plate", "Placa");
+    PLATE ("plate", "Placa"),
+    BRAND ("brand", "Marca"),
+    MODEL ("model", "Modelo"),
+    YEAR ("year", "Año"),
+    FAMILY ("family", "Tipo de carreta"),
+    DETAIL ("detail", "Descripción");
 
     private final String fieldName;
     private final String label;

@@ -20,5 +20,5 @@ public record FleetUnitCreateRequest(
     @Min(1950) @Schema(example = "2019", nullable = true) Integer year,
     @Schema(example = "CAMACUNA", nullable = true) String trailerFamily
 ) {
-    private static final String WITHOUT_NUL = "[^\\x00]*";
+    static final String WITHOUT_NUL = "[^\\x00]*";
 }

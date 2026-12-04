@@ -3,6 +3,7 @@ package com.scaramutti.tms.fleet.api;
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitUpdateRequest;
 import com.scaramutti.tms.fleet.mapper.FleetUnitResourceMapper;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.service.FleetUnitService;
@@ -15,6 +16,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -69,5 +71,19 @@ public class FleetUnitResource {
         FleetUnitDetailResponse created = fleetUnitService.createFleetUnit(
             fleetUnitResourceMapper.toCreateFleetUnitCommand(fleetUnitCreateRequest));
         return CacheHeaders.notStored(RestResponse.ResponseBuilder.create(RestResponse.Status.CREATED, created));
+    }
+
+    @PUT
+    @Path("/{kind}/{id}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDetailResponse> updateFleetUnit(
+        @PathParam("kind") FleetUnitKind kind,
+        @PathParam("id")   Integer id,
+        @Valid @NotNull FleetUnitUpdateRequest fleetUnitUpdateRequest
+    ) {
+        FleetUnitDetailResponse updated = fleetUnitService.updateFleetUnit(
+            fleetUnitResourceMapper.toUpdateFleetUnitCommand(kind, id, fleetUnitUpdateRequest));
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(updated));
     }
 }

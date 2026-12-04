@@ -1,5 +1,6 @@
 package com.scaramutti.tms.fleet.service;
 
+import com.scaramutti.tms.shared.entity.Trailer;
 import com.scaramutti.tms.shared.exception.ApiException;
 import com.scaramutti.tms.shared.repository.RowLockSupport;
 import io.quarkus.runtime.StartupEvent;
@@ -18,6 +19,7 @@ import org.postgresql.util.ServerErrorMessage;
 
 import java.io.InputStream;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -144,6 +146,64 @@ class FleetUnitWriteLockTest {
             () -> lockWith(300, Duration.ofSeconds(5)).insertTranslatingConflicts(() -> {
                 throw error;
             })));
+    }
+
+    // ---------- la edicion -----------------------------------------------------------
+
+    @Test
+    void lockThenFind_takesTheRowWithTheFleetTimeout() {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+        Trailer trailer = new Trailer();
+        Mockito.when(lock.rowLockSupport.lockThenFind(Trailer.class, 9, 300)).thenReturn(Optional.of(trailer));
+
+        assertSame(trailer, lock.lockThenFind(Trailer.class, 9).orElseThrow());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"55P03", "40P01", "40001"})
+    void lockThenFind_aRowThatCouldNotBeTaken_isFlt007(String sqlState) {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+        Mockito.when(lock.rowLockSupport.lockThenFind(Trailer.class, 9, 300))
+            .thenThrow(new PersistenceException(serverError(sqlState, "canceling statement due to lock timeout", null)));
+
+        assertEquals("FLT-007", assertThrows(ApiException.class, () -> lock.lockThenFind(Trailer.class, 9)).code());
+    }
+
+    @Test
+    void writeTranslatingConflicts_runsTheChangesThenFlushes() {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+        Runnable changes = Mockito.mock(Runnable.class);
+
+        lock.writeTranslatingConflicts(changes);
+
+        InOrder order = Mockito.inOrder(changes, lock.entityManager);
+        order.verify(changes).run();
+        order.verify(lock.entityManager).flush();
+    }
+
+    /** Un cambio de placa choca al volcarse: la placa tomada y la fila que retiene una asignacion. */
+    @ParameterizedTest
+    @ValueSource(strings = {"tractors_plate_key", "trailers_plate_key", "escort_vehicles_plate_key",
+        "fleet_units_plate_key", "55P03", "40P01", "40001"})
+    void writeTranslatingConflicts_whatAFlushHitsIsTranslated(String constraintOrSqlState) {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+        boolean violation = constraintOrSqlState.endsWith("_key");
+        Mockito.doThrow(violation ? violationOf(constraintOrSqlState)
+                : new PersistenceException(serverError(constraintOrSqlState, "canceling statement", null)))
+            .when(lock.entityManager).flush();
+
+        assertEquals(violation ? "FLT-002" : "FLT-007",
+            assertThrows(ApiException.class, () -> lock.writeTranslatingConflicts(() -> { })).code());
+    }
+
+    @Test
+    void writeTranslatingConflicts_anyOtherViolation_propagatesAsIs() {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+        ConstraintViolationException violation = violationOf("chk_trailers_detail");
+        Mockito.doThrow(violation).when(lock.entityManager).flush();
+
+        assertSame(violation, assertThrows(ConstraintViolationException.class,
+            () -> lock.writeTranslatingConflicts(() -> { })));
     }
 
     /** Hibernate sin el nombre, como con el motor en otro idioma: el del protocolo decide. */

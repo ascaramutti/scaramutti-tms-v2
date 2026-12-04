@@ -1,9 +1,11 @@
 package com.scaramutti.tms.fleet.mapper;
 
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
+import com.scaramutti.tms.fleet.dto.FleetUnitUpdateRequest;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
+import com.scaramutti.tms.fleet.service.cmd.UpdateFleetUnitCommand;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
 import com.scaramutti.tms.shared.util.StringUtils;
 import org.mapstruct.Mapper;
@@ -33,6 +35,19 @@ public interface FleetUnitResourceMapper {
     @Mapping(target = "detail", source = "detail", qualifiedByName = "trimSpacesToNull")
     @Mapping(target = "model", source = "model", qualifiedByName = "trimSpacesToNull")
     CreateFleetUnitCommand toCreateFleetUnitCommand(FleetUnitCreateRequest fleetUnitCreateRequest);
+
+    @Mapping(target = "kind", source = "kind")
+    @Mapping(target = "id", source = "id")
+    @Mapping(target = "plate", source = "fleetUnitUpdateRequest.plate")
+    @Mapping(target = "plateChangeReason", source = "fleetUnitUpdateRequest.plateChangeReason",
+        qualifiedByName = "trimSpacesToNull")
+    @Mapping(target = "brand", source = "fleetUnitUpdateRequest.brand", qualifiedByName = "trimSpacesToNull")
+    @Mapping(target = "detail", source = "fleetUnitUpdateRequest.detail", qualifiedByName = "trimSpacesToNull")
+    @Mapping(target = "model", source = "fleetUnitUpdateRequest.model", qualifiedByName = "trimSpacesToNull")
+    @Mapping(target = "year", source = "fleetUnitUpdateRequest.year")
+    @Mapping(target = "trailerFamily", source = "fleetUnitUpdateRequest.trailerFamily")
+    UpdateFleetUnitCommand toUpdateFleetUnitCommand(FleetUnitKind kind, Integer id,
+        FleetUnitUpdateRequest fleetUnitUpdateRequest);
 
     /** Tambien los espacios, saltos e invisibles de Unicode: {@code trim} no los quita y la base no los rechaza. */
     @Named("trimSpacesToNull")
