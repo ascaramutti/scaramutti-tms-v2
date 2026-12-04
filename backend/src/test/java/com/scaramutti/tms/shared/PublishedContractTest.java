@@ -418,6 +418,15 @@ class PublishedContractTest {
         assertEquals(List.of("string", "null"), contract.getList(worker + "allOf[1].properties.maternalLastName.type"));
     }
 
+    @Test
+    void publishedContract_declaresWhoCreatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String post = "paths.'/fleet-units'.post.";
+        assertEquals("createFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+    }
+
     /**
      * Desactivar una cuenta: quién la desactiva, sus respuestas de error con los ejemplos de los tres
      * códigos que estrena, las cabeceras de caché y que responde con el detalle de la cuenta.

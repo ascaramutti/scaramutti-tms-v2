@@ -445,17 +445,24 @@ public class WarehouseTestData {
      * El catálogo de estados no se toca.
      */
     public void deleteTestFleet() {
-        deleteFleetRows("public.tractors", seededTractorIds);
-        deleteFleetRows("public.trailers", seededTrailerIds);
-        deleteFleetRows("public.escort_vehicles", seededEscortVehicleIds);
+        deleteFleetRows("public.tractors", "tractor_id", seededTractorIds);
+        deleteFleetRows("public.trailers", "trailer_id", seededTrailerIds);
+        deleteFleetRows("public.escort_vehicles", "escort_vehicle_id", seededEscortVehicleIds);
     }
 
-    private void deleteFleetRows(String table, Set<Integer> seededIds) {
-        entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate ~ ?1 OR plate IN (?2)")
+    /** El rastro apunta a la unidad: se borra antes, o su clave foranea traba el borrado. */
+    private void deleteFleetRows(String table, String trailColumn, Set<Integer> seededIds) {
+        String testPlates = " WHERE plate ~ ?1 OR plate IN (?2)";
+        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn
+                + " IN (SELECT id FROM " + table + testPlates + ")")
+            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM " + table + testPlates)
             .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
         if (seededIds.isEmpty()) {
             return;
         }
+        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn + " IN (?1)")
+            .setParameter(1, List.copyOf(seededIds)).executeUpdate();
         entityManager.createNativeQuery("DELETE FROM " + table + " WHERE id IN (?1)")
             .setParameter(1, List.copyOf(seededIds)).executeUpdate();
         seededIds.clear();
@@ -634,6 +641,9 @@ public class WarehouseTestData {
                     + " THEN NULL ELSE deactivated_by END WHERE created_by IN " + TEST_ACCOUNTS
                     + " OR updated_by IN " + TEST_ACCOUNTS + " OR deactivated_by IN " + TEST_ACCOUNTS).executeUpdate();
             }
+            // Una fila del rastro de la flota firmada por una cuenta de prueba traba el borrado de abajo.
+            entityManager.createNativeQuery(
+                "DELETE FROM public.fleet_unit_audit_logs WHERE changed_by IN " + TEST_ACCOUNTS).executeUpdate();
             entityManager.createNativeQuery(
                 "UPDATE public.users SET created_by = NULL WHERE created_by IN "
                     + TEST_ACCOUNTS).executeUpdate();

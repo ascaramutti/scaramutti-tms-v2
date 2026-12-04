@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.OffsetDateTime;
 
@@ -21,6 +22,9 @@ import java.time.OffsetDateTime;
  * restriccion de la columna.
  */
 @Entity
+// Sin esto, todo UPDATE nombra la placa: dispara la comprobacion de placa unica y espera a una
+// asignacion en curso sobre la unidad.
+@DynamicUpdate
 @Table(name = "trailers", schema = "public")
 public class Trailer {
 

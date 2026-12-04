@@ -1,5 +1,6 @@
 package com.scaramutti.tms.fleet.api;
 
+import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.mapper.FleetUnitResourceMapper;
@@ -8,8 +9,12 @@ import com.scaramutti.tms.fleet.service.FleetUnitService;
 import com.scaramutti.tms.shared.util.CacheHeaders;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -53,5 +58,16 @@ public class FleetUnitResource {
         @PathParam("id")   Integer id
     ) {
         return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(fleetUnitService.getFleetUnit(kind, id)));
+    }
+
+    @POST
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDetailResponse> createFleetUnit(
+        @Valid @NotNull FleetUnitCreateRequest fleetUnitCreateRequest
+    ) {
+        FleetUnitDetailResponse created = fleetUnitService.createFleetUnit(
+            fleetUnitResourceMapper.toCreateFleetUnitCommand(fleetUnitCreateRequest));
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.create(RestResponse.Status.CREATED, created));
     }
 }

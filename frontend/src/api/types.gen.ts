@@ -1063,7 +1063,7 @@ export type FleetUnitResponse = FleetUnitRef & {
      */
     trailerFamily?: 'PLATAFORMA' | 'PLATAFORMA_EXTENSIBLE' | 'PLATAFORMA_CONTAINERA' | 'CAMABAJA' | 'CAMACUNA' | 'MODULAR' | null;
     /**
-     * Disponibilidad. Viaja como hoy y nadie la escribe; null en las escoltas.
+     * Disponibilidad. Ningún cuerpo la escribe y el alta la deja disponible; null en las escoltas.
      */
     status?: 'AVAILABLE' | 'MAINTENANCE' | 'NOT_AVAILABLE' | null;
     isActive: boolean;
@@ -1124,6 +1124,39 @@ export type FleetUnitDetailResponse = {
      */
     updatedBy?: UserRef | null;
     updatedAt: string;
+};
+
+/**
+ * Alta de una unidad. Los campos que no son del tipo no se envían: si
+ * llegan, `400 COM-001`.
+ *
+ */
+export type FleetUnitCreateRequest = {
+    kind: FleetUnitKind;
+    /**
+     * Se quitan los espacios y el guion (`-`) y se pasa a mayúsculas; tiene que quedar en 6 letras o números, con al menos un dígito.
+     */
+    plate: string;
+    /**
+     * En los tres tipos; opcional
+     */
+    brand?: string | null;
+    /**
+     * La descripción, en los tres tipos; opcional. Texto libre: un brazo grúa en un tracto, la configuración de una carreta.
+     */
+    detail?: string | null;
+    /**
+     * Solo tractos y escoltas
+     */
+    model?: string | null;
+    /**
+     * Solo tractos y escoltas. Entre 1950 y el año en curso más uno.
+     */
+    year?: number | null;
+    /**
+     * Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.
+     */
+    trailerFamily?: TrailerFamily | null;
 };
 
 /**
@@ -4213,6 +4246,43 @@ export type ListFleetUnitsResponses = {
 };
 
 export type ListFleetUnitsResponse = ListFleetUnitsResponses[keyof ListFleetUnitsResponses];
+
+export type CreateFleetUnitData = {
+    body: FleetUnitCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/fleet-units';
+};
+
+export type CreateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type CreateFleetUnitError = CreateFleetUnitErrors[keyof CreateFleetUnitErrors];
+
+export type CreateFleetUnitResponses = {
+    /**
+     * La unidad creada, con la forma de su ficha
+     */
+    201: FleetUnitDetailResponse;
+};
+
+export type CreateFleetUnitResponse = CreateFleetUnitResponses[keyof CreateFleetUnitResponses];
 
 export type GetFleetUnitData = {
     body?: never;

@@ -70,7 +70,7 @@ class AccountCleanupTest {
         assertEquals("null|" + adminId, second.createdBy() + "|" + second.updatedBy(), "en las dos columnas");
     }
 
-    /** Una unidad que una corrida cortada dejo firmada por una cuenta de prueba no traba su borrado. */
+    /** Una unidad o un rastro que una corrida cortada dejo firmados por una cuenta de prueba no traban su borrado. */
     @Test
     void theCleanup_releasesTheFleetSignaturesOfTheTestAccounts_andNothingElse() {
         int adminId = fixtures.adminId();
@@ -87,6 +87,9 @@ class AccountCleanupTest {
             deactivate("public.escort_vehicles", escort);
             signUnit("public.escort_vehicles", escort, adminId, adminId, testAccount);
         });
+        long signedByTheTest = fleetTrailRow("tractor_id", tractor, testAccount);
+        long signedOutsideThePrefix = fleetTrailRow("escort_vehicle_id", escort, outsideThePrefix);
+        long foreign = fleetTrailRow("trailer_id", trailer, adminId);
 
         assertDoesNotThrow(() -> fixtures.deleteTestWorkerDependents());
 
@@ -94,6 +97,8 @@ class AccountCleanupTest {
         assertEquals("null|" + adminId + "|" + adminId, signaturesOf("public.tractors", tractor));
         assertEquals(adminId + "|null|null", signaturesOf("public.trailers", trailer));
         assertEquals(adminId + "|" + adminId + "|null", signaturesOf("public.escort_vehicles", escort));
+        assertEquals("se fue|se fue|queda", fleetTrailStateOf(signedByTheTest) + "|"
+            + fleetTrailStateOf(signedOutsideThePrefix) + "|" + fleetTrailStateOf(foreign));
     }
 
     /** El alta pone el nombre generado: la cuenta de un trabajador de prueba se va igual. */
@@ -161,6 +166,8 @@ class AccountCleanupTest {
         String generated = "(SELECT id FROM public.users WHERE username IN " + names + ")";
         entityManager.createNativeQuery("DELETE FROM public.worker_audit_logs WHERE changed_by IN " + generated)
             .executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE changed_by IN " + generated)
+            .executeUpdate();
         entityManager.createNativeQuery("DELETE FROM almacen.products WHERE created_by IN " + generated)
             .executeUpdate();
         entityManager.createNativeQuery("DELETE FROM public.user_audit_logs WHERE user_id IN " + generated
@@ -198,8 +205,13 @@ class AccountCleanupTest {
      * viaje que una corrida cortada de otra clase dejo sobre una de sus unidades.
      */
     private void deleteOwnFleet() {
-        for (String table : List.of("public.tractors", "public.trailers", "public.escort_vehicles")) {
-            entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate IN (?1)")
+        for (String[] tableAndTrail : List.of(new String[] {"public.tractors", "tractor_id"},
+                new String[] {"public.trailers", "trailer_id"},
+                new String[] {"public.escort_vehicles", "escort_vehicle_id"})) {
+            entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + tableAndTrail[1]
+                    + " IN (SELECT id FROM " + tableAndTrail[0] + " WHERE plate IN (?1))")
+                .setParameter(1, OWN_PLATES).executeUpdate();
+            entityManager.createNativeQuery("DELETE FROM " + tableAndTrail[0] + " WHERE plate IN (?1)")
                 .setParameter(1, OWN_PLATES).executeUpdate();
         }
     }
@@ -224,6 +236,17 @@ class AccountCleanupTest {
                     + " RETURNING id")
             .setParameter(1, accountId).setParameter(2, changeType).setParameter(3, changedBy)
             .getSingleResult()).longValue());
+    }
+
+    private long fleetTrailRow(String unitColumn, int unitId, int changedBy) {
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager.createNativeQuery(
+                "INSERT INTO public.fleet_unit_audit_logs (" + unitColumn + ", change_type, changed_by) "
+                    + "VALUES (?1, 'CREATED', ?2) RETURNING id")
+            .setParameter(1, unitId).setParameter(2, changedBy).getSingleResult()).longValue());
+    }
+
+    private String fleetTrailStateOf(long row) {
+        return countOf("SELECT count(*) FROM public.fleet_unit_audit_logs WHERE id = ?1", row) == 1 ? "queda" : "se fue";
     }
 
     private String stateOf(long row) {
