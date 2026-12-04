@@ -11,6 +11,7 @@ import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.model.TrailerFamily;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
+import com.scaramutti.tms.fleet.service.cmd.UpdateFleetUnitCommand;
 import com.scaramutti.tms.shared.entity.EscortVehicle;
 import com.scaramutti.tms.shared.entity.FleetUnitAuditLog;
 import com.scaramutti.tms.shared.entity.Tractor;
@@ -33,14 +34,19 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 
 @ApplicationScoped
 public class FleetUnitService {
 
     static final Set<String> WRITE_ROLES = Set.of("admin", "general_manager", "operations_manager", "finance_manager");
+
+    static final int MIN_REASON_LENGTH = 3;
 
     @Inject FleetUnitRepository fleetUnitRepository;
     @Inject ServiceRepository serviceRepository;
@@ -75,15 +81,11 @@ public class FleetUnitService {
 
     @Transactional
     public FleetUnitDetailResponse createFleetUnit(CreateFleetUnitCommand command) {
-        String plate = FleetPlates.normalize(command.plate())
-            .orElseThrow(() -> CommonError.VALIDATION_FAILED.toException(
-                "La placa tiene que quedar en 6 letras o números, sin contar espacios ni el guion"));
-        if (!FleetPlates.hasOfficialPlate(plate)) {
-            throw CommonError.VALIDATION_FAILED.toException("La placa tiene que llevar al menos un número");
-        }
-        requireOnlyTheFieldsOfItsKind(command);
+        String plate = requireShapedPlate(command.plate());
+        requireADigit(plate);
+        requireOnlyTheFieldsOfItsKind(command.kind(), command.model(), command.year(), command.trailerFamily());
         requireYearInRange(command.year());
-        String family = requireKnownFamily(command);
+        String family = requireKnownFamily(command.trailerFamily());
         rejectDisabledWriter();
 
         Integer statusId = resourceStatusRepository.findByNameIgnoringCase(FleetResourceStatus.AVAILABLE.name())
@@ -98,15 +100,71 @@ public class FleetUnitService {
         return getFleetUnit(command.kind(), id);
     }
 
-    private static void requireOnlyTheFieldsOfItsKind(CreateFleetUnitCommand command) {
-        if (command.kind() == FleetUnitKind.TRAILER) {
-            if (command.model() != null || command.year() != null) {
+    /**
+     * El digito y el motivo se miden con la fila ya tomada: sin cambio de placa no se piden, y asi se
+     * edita una unidad sin placa oficial.
+     */
+    @Transactional
+    public FleetUnitDetailResponse updateFleetUnit(UpdateFleetUnitCommand updateFleetUnitCommand) {
+        FleetUnitKind kind = updateFleetUnitCommand.kind();
+        Integer id = updateFleetUnitCommand.id();
+        String plate = requireShapedPlate(updateFleetUnitCommand.plate());
+        requireOnlyTheFieldsOfItsKind(kind, updateFleetUnitCommand.model(), updateFleetUnitCommand.year(),
+            updateFleetUnitCommand.trailerFamily());
+        requireYearInRange(updateFleetUnitCommand.year());
+        String family = requireKnownFamily(updateFleetUnitCommand.trailerFamily());
+        if (!exists(kind, id)) {
+            throw FleetError.NOT_FOUND.toException();
+        }
+        rejectDisabledWriter();
+        LockedUnit unit = lockThenFind(kind, id);
+
+        Integer actorId = currentUser.requireId();
+        List<FleetUnitAuditLog> trail = new ArrayList<>();
+        if (!plate.equals(unit.stored().plate())) {
+            requireADigit(plate);
+            String reason = updateFleetUnitCommand.plateChangeReason();
+            if (reason == null || reason.length() < MIN_REASON_LENGTH) {
+                throw FleetError.PLATE_CHANGE_REASON_REQUIRED.toException();
+            }
+            trail.add(trailRow(kind, id, FleetUnitAuditChangeType.PLATE_CHANGED, FleetUnitAuditField.PLATE,
+                unit.stored().plate(), plate, reason, actorId));
+        }
+        FleetUnitData wanted = new FleetUnitData(plate, updateFleetUnitCommand.brand(), updateFleetUnitCommand.model(),
+            updateFleetUnitCommand.year(), family, updateFleetUnitCommand.detail());
+        addFieldEdits(trail, kind, id, unit.stored(), wanted, actorId);
+        if (trail.isEmpty()) {
+            return getFleetUnit(kind, id);
+        }
+        fleetUnitWriteLock.writeTranslatingConflicts(() -> {
+            unit.writer().accept(wanted, actorId);
+            trail.forEach(fleetUnitAuditLogRepository::persist);
+        });
+        return getFleetUnit(kind, id);
+    }
+
+    private static String requireShapedPlate(String rawPlate) {
+        return FleetPlates.normalize(rawPlate)
+            .orElseThrow(() -> CommonError.VALIDATION_FAILED.toException(
+                "La placa tiene que quedar en 6 letras o números, sin contar espacios ni el guion"));
+    }
+
+    private static void requireADigit(String plate) {
+        if (!FleetPlates.hasOfficialPlate(plate)) {
+            throw CommonError.VALIDATION_FAILED.toException("La placa tiene que llevar al menos un número");
+        }
+    }
+
+    private static void requireOnlyTheFieldsOfItsKind(FleetUnitKind kind, String model, Integer year,
+            String trailerFamily) {
+        if (kind == FleetUnitKind.TRAILER) {
+            if (model != null || year != null) {
                 throw CommonError.VALIDATION_FAILED.toException("Una carreta no lleva modelo ni año");
             }
-            if (command.trailerFamily() == null) {
+            if (trailerFamily == null) {
                 throw CommonError.VALIDATION_FAILED.toException("Una carreta lleva su tipo");
             }
-        } else if (command.trailerFamily() != null) {
+        } else if (trailerFamily != null) {
             throw CommonError.VALIDATION_FAILED.toException("Solo una carreta lleva tipo de carreta");
         }
     }
@@ -117,12 +175,12 @@ public class FleetUnitService {
         }
     }
 
-    private static String requireKnownFamily(CreateFleetUnitCommand command) {
-        if (command.trailerFamily() == null) {
+    private static String requireKnownFamily(String trailerFamily) {
+        if (trailerFamily == null) {
             return null;
         }
         return Arrays.stream(TrailerFamily.values()).map(Enum::name)
-            .filter(command.trailerFamily()::equals)
+            .filter(trailerFamily::equals)
             .findFirst()
             .orElseThrow(FleetError.TRAILER_FAMILY_UNKNOWN::toException);
     }
@@ -131,6 +189,81 @@ public class FleetUnitService {
     private void rejectDisabledWriter() {
         if (!userRepository.isEnabledToWrite(currentUser.requireId(), WRITE_ROLES)) {
             throw CommonError.FORBIDDEN.toException();
+        }
+    }
+
+    private boolean exists(FleetUnitKind kind, Integer id) {
+        return switch (kind) {
+            case TRACTOR -> tractorRepository.count("id", id) > 0;
+            case TRAILER -> trailerRepository.count("id", id) > 0;
+            case ESCORT -> escortVehicleRepository.count("id", id) > 0;
+        };
+    }
+
+    private record FleetUnitData(String plate, String brand, String model, Integer year, String family,
+        String detail) {}
+
+    private record LockedUnit(FleetUnitData stored, BiConsumer<FleetUnitData, Integer> writer) {}
+
+    private LockedUnit lockThenFind(FleetUnitKind kind, Integer id) {
+        switch (kind) {
+            case TRACTOR -> {
+                Tractor tractor = fleetUnitWriteLock.lockThenFind(Tractor.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedUnit(new FleetUnitData(tractor.plate, tractor.brand, tractor.model, tractor.year, null,
+                    tractor.detail), (wanted, actorId) -> {
+                        tractor.plate = wanted.plate();
+                        tractor.brand = wanted.brand();
+                        tractor.model = wanted.model();
+                        tractor.year = wanted.year();
+                        tractor.detail = wanted.detail();
+                        tractor.updatedBy = actorId;
+                    });
+            }
+            case TRAILER -> {
+                Trailer trailer = fleetUnitWriteLock.lockThenFind(Trailer.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedUnit(new FleetUnitData(trailer.plate, trailer.brand, null, null, trailer.family,
+                    trailer.detail), (wanted, actorId) -> {
+                        trailer.plate = wanted.plate();
+                        trailer.family = wanted.family();
+                        trailer.brand = wanted.brand();
+                        trailer.detail = wanted.detail();
+                        trailer.updatedBy = actorId;
+                    });
+            }
+            case ESCORT -> {
+                EscortVehicle escort = fleetUnitWriteLock.lockThenFind(EscortVehicle.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedUnit(new FleetUnitData(escort.plate, escort.brand, escort.model, escort.year, null,
+                    escort.detail), (wanted, actorId) -> {
+                        escort.plate = wanted.plate();
+                        escort.brand = wanted.brand();
+                        escort.model = wanted.model();
+                        escort.year = wanted.year();
+                        escort.detail = wanted.detail();
+                        escort.updatedBy = actorId;
+                    });
+            }
+            default -> throw new IllegalArgumentException("Tipo de unidad sin tabla: " + kind);
+        }
+    }
+
+    private static void addFieldEdits(List<FleetUnitAuditLog> trail, FleetUnitKind kind, Integer id,
+            FleetUnitData stored, FleetUnitData wanted, Integer actorId) {
+        addFieldEdit(trail, kind, id, FleetUnitAuditField.BRAND, stored.brand(), wanted.brand(), actorId);
+        addFieldEdit(trail, kind, id, FleetUnitAuditField.MODEL, stored.model(), wanted.model(), actorId);
+        addFieldEdit(trail, kind, id, FleetUnitAuditField.YEAR, Objects.toString(stored.year(), null),
+            Objects.toString(wanted.year(), null), actorId);
+        addFieldEdit(trail, kind, id, FleetUnitAuditField.FAMILY, stored.family(), wanted.family(), actorId);
+        addFieldEdit(trail, kind, id, FleetUnitAuditField.DETAIL, stored.detail(), wanted.detail(), actorId);
+    }
+
+    private static void addFieldEdit(List<FleetUnitAuditLog> trail, FleetUnitKind kind, Integer id,
+            FleetUnitAuditField field, String oldValue, String newValue, Integer actorId) {
+        if (!Objects.equals(oldValue, newValue)) {
+            trail.add(trailRow(kind, id, FleetUnitAuditChangeType.FIELD_EDIT, field, oldValue, newValue, null,
+                actorId));
         }
     }
 
@@ -180,6 +313,12 @@ public class FleetUnitService {
     }
 
     private static FleetUnitAuditLog created(FleetUnitKind kind, Integer unitId, String plate, Integer actorId) {
+        return trailRow(kind, unitId, FleetUnitAuditChangeType.CREATED, FleetUnitAuditField.PLATE, null, plate, null,
+            actorId);
+    }
+
+    private static FleetUnitAuditLog trailRow(FleetUnitKind kind, Integer unitId, FleetUnitAuditChangeType changeType,
+            FleetUnitAuditField field, String oldValue, String newValue, String reason, Integer actorId) {
         FleetUnitAuditLog log = new FleetUnitAuditLog();
         switch (kind) {
             case TRACTOR -> log.tractorId = unitId;
@@ -187,10 +326,12 @@ public class FleetUnitService {
             case ESCORT -> log.escortVehicleId = unitId;
             default -> throw new IllegalArgumentException("Tipo de unidad sin columna en el rastro: " + kind);
         }
-        log.changeType = FleetUnitAuditChangeType.CREATED.name();
-        log.fieldName = FleetUnitAuditField.PLATE.fieldName();
-        log.fieldLabel = FleetUnitAuditField.PLATE.label();
-        log.newValue = plate;
+        log.changeType = changeType.name();
+        log.fieldName = field.fieldName();
+        log.fieldLabel = field.label();
+        log.oldValue = oldValue;
+        log.newValue = newValue;
+        log.reason = reason;
         log.changedBy = actorId;
         return log;
     }

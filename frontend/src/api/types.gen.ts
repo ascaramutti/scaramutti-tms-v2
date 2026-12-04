@@ -1160,6 +1160,42 @@ export type FleetUnitCreateRequest = {
 };
 
 /**
+ * Edición por reemplazo: un opcional ausente queda vacío. Mismos campos por
+ * tipo que el alta; el tipo va en la ruta.
+ *
+ */
+export type FleetUnitUpdateRequest = {
+    /**
+     * Normalizada como en el alta. Una unidad sin placa oficial manda el código que ya tiene. Si cambia, la nueva lleva al menos un dígito.
+     */
+    plate: string;
+    /**
+     * Obligatorio solo si cambia la placa: al menos 3 caracteres después de recortar. Sin cambio de placa se ignora, pero el tope de 200 y el carácter nulo valen igual.
+     */
+    plateChangeReason?: string | null;
+    /**
+     * En los tres tipos; opcional
+     */
+    brand?: string | null;
+    /**
+     * La descripción, en los tres tipos; opcional
+     */
+    detail?: string | null;
+    /**
+     * Solo tractos y escoltas
+     */
+    model?: string | null;
+    /**
+     * Solo tractos y escoltas. Entre 1950 y el año en curso más uno.
+     */
+    year?: number | null;
+    /**
+     * Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.
+     */
+    trailerFamily?: TrailerFamily | null;
+};
+
+/**
  * Disponibilidad del recurso (unidad de flota o conductor), en mayusculas
  * como el resto de los enums de la API. Donde el recurso puede no tenerla
  * (las escoltas), la propiedad se declara admitiendo null.
@@ -4325,6 +4361,56 @@ export type GetFleetUnitResponses = {
 };
 
 export type GetFleetUnitResponse = GetFleetUnitResponses[keyof GetFleetUnitResponses];
+
+export type UpdateFleetUnitData = {
+    body: FleetUnitUpdateRequest;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}';
+};
+
+export type UpdateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type UpdateFleetUnitError = UpdateFleetUnitErrors[keyof UpdateFleetUnitErrors];
+
+export type UpdateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type UpdateFleetUnitResponse = UpdateFleetUnitResponses[keyof UpdateFleetUnitResponses];
 
 export type ListDriversData = {
     body?: never;

@@ -2,6 +2,8 @@ package com.scaramutti.tms.fleet;
 
 import com.scaramutti.tms.shared.util.DateUtils;
 import com.scaramutti.tms.support.HermeticTestData;
+import com.scaramutti.tms.support.TestWriters;
+import com.scaramutti.tms.support.TestWriters.Writer;
 import com.scaramutti.tms.support.WarehouseTestData;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -51,6 +53,7 @@ class FleetUnitCreateResourceTest {
 
     @Inject WarehouseTestData fixtures;
     @Inject HermeticTestData hermeticFixtures;
+    @Inject TestWriters testWriters;
     @Inject EntityManager entityManager;
     @Inject DataSource dataSource;
 
@@ -596,36 +599,12 @@ class FleetUnitCreateResourceTest {
 
     // ---------- fixtures ---------------------------------------------------------------
 
-    private record Writer(int userId, int workerId, String token) {}
-
-    /**
-     * Una cuenta de prueba cuyo id no es el de su trabajador: en una base recien creada las dos
-     * secuencias pueden ir a la par, y entonces escribir una columna por la otra no se notaria.
-     */
     private Writer writer(String role, String suffix) {
-        int worker = fixtures.seedWorker("ZTESTA" + suffix, "Actor", role.replace('_', ' '), role, true);
-        if (nextUserId() == worker) {
-            worker = fixtures.seedWorker("ZTESTA" + suffix + "B", "Actor", role.replace('_', ' '), role, true);
-        }
-        String username = "ztestuser" + suffix.toLowerCase();
-        int userId = fixtures.seedUserFor(worker, username, role);
-        assertNotEquals(userId, worker);
-        return new Writer(userId, worker, fabricateTokenForUser(userId, username, role));
+        return testWriters.writer(role, suffix);
     }
 
     private void disable(Writer writer, String what) {
-        switch (what) {
-            case "trabajador" -> fixtures.setWorkerActive(writer.workerId(), false);
-            case "cuenta" -> fixtures.setUserActive(writer.userId(), false);
-            case "cargo" -> fixtures.setUserRole(writer.userId(), "sales");
-            default -> throw new IllegalArgumentException(what);
-        }
-    }
-
-    private long nextUserId() {
-        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager.createNativeQuery(
-                "SELECT CASE WHEN is_called THEN last_value + 1 ELSE last_value END FROM public.users_id_seq")
-            .getSingleResult()).longValue());
+        testWriters.disable(writer, what);
     }
 
     private static Map<String, Object> body(String kind, String plate, Map<String, Object> extra) {

@@ -427,6 +427,16 @@ class PublishedContractTest {
             contract.getList(post + "'x-required-roles'"));
     }
 
+    @Test
+    void publishedContract_declaresWhoUpdatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String put = "paths.'/fleet-units/{kind}/{id}'.put.";
+        assertEquals("updateFleetUnit", contract.getString(put + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(put + "'x-required-roles'"));
+        assertEquals(List.of("plate"), contract.getList("components.schemas.FleetUnitUpdateRequest.required"));
+    }
+
     /**
      * Desactivar una cuenta: quién la desactiva, sus respuestas de error con los ejemplos de los tres
      * códigos que estrena, las cabeceras de caché y que responde con el detalle de la cuenta.

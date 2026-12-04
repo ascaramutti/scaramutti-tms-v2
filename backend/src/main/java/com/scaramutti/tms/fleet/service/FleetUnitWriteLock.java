@@ -34,7 +34,10 @@ public class FleetUnitWriteLock {
     /**
      * Las del alta, contadas una por una: la tabla de la unidad, su secuencia, su unico de la placa y el
      * bloqueo de la placa; las otras dos tablas que mira la comprobacion de la placa; la tabla y la fila
-     * del estado (con cola, dos), y las de quien firma; y la tabla y la secuencia del rastro.
+     * del estado (con cola, dos), y las de quien firma; y la tabla y la secuencia del rastro. La edicion
+     * suma lo mismo si al cambiar la placa la retiene una sola operacion: en vez de la secuencia y el estado,
+     * la fila de la unidad (con cola, dos), su tabla otra vez al escribirla y esa operacion. Cada otra que
+     * la retenga a la vez suma una espera.
      */
     static final int MAX_LOCK_WAITS_PER_TRANSACTION = 14;
 
@@ -60,23 +63,46 @@ public class FleetUnitWriteLock {
             entityManager.flush();
             return inserted;
         } catch (PersistenceException e) {
-            throw asCreateConflict(e);
+            throw asWriteConflict(e);
         }
     }
 
-    private RuntimeException asCreateConflict(PersistenceException e) {
+    @Transactional(Transactional.TxType.MANDATORY)
+    public <T> Optional<T> lockThenFind(Class<T> unitType, Integer id) {
+        try {
+            return rowLockSupport.lockThenFind(unitType, id, requireUsableLockTimeout());
+        } catch (PersistenceException e) {
+            throw asWriteConflict(e);
+        }
+    }
+
+    /**
+     * Los cambios del llamador sobre la unidad ya tomada, y su escritura dentro del traductor: un cambio
+     * de placa espera al volcarse, no al tomar la fila.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void writeTranslatingConflicts(Runnable changes) {
+        try {
+            changes.run();
+            entityManager.flush();
+        } catch (PersistenceException e) {
+            throw asWriteConflict(e);
+        }
+    }
+
+    private RuntimeException asWriteConflict(PersistenceException e) {
         Optional<ConstraintViolationException> violation = ConstraintViolations.of(e);
         if (violation.isPresent()) {
             String constraintName = ConstraintViolations.nameOf(violation.get());
             if (constraintName == null || !PLATE_CONSTRAINTS.contains(constraintName)) {
                 return e;
             }
-            LOG.warnf("Alta de una unidad de flota: choco %s", constraintName);
+            LOG.warnf("Escritura de una unidad de flota: choco %s", constraintName);
             return FleetError.PLATE_TAKEN.toException();
         }
         return RowLockSupport.asLockConflictOrRethrow(e, FleetError.UNIT_BUSY,
-            "el alta de una unidad de flota (la placa que escribe otra transaccion o una fila que firma) con un tope de "
-                + lockTimeoutMillis + "ms");
+            "una escritura de flota (la fila de la unidad, la placa que escribe otra transaccion o una fila que firma)"
+                + " con un tope de " + lockTimeoutMillis + "ms");
     }
 
     /** Sin esto, un tope invalido levanta la aplicacion y cada escritura falla con 500. */
