@@ -3546,6 +3546,10 @@ paths:
           `WH-001`**. Bajarla siempre es segura (devuelve stock).
         - La unidad de flota se REEMPLAZA: a lo sumo una; los tres campos `null`
           la quitan. Más de una → **400 `WH-005`**.
+        - Quien recibe y la unidad destino tienen que estar activos solo si
+          cambian: un retiro conserva a quien lo recibió y su unidad aunque
+          después se hayan dado de baja. Cambiarlos por uno que no existe o está
+          inactivo → **400 `WH-004`**.
         - Anulado → **409 `WH-008`** · `If-Match` obligatorio → **412 `COM-004`**.
       x-required-roles: [admin, general_manager, operations_manager, finance_manager, warehouse_keeper]
       parameters:
