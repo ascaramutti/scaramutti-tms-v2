@@ -49,25 +49,46 @@ function problemResponse(status: number, problem: Partial<Problem> = {}) {
   )
 }
 
+type FakeResourceMarks = {
+  driver?: unknown
+  driverNeedsReassignment: boolean
+  tractor?: unknown
+  tractorNeedsReassignment: boolean
+  trailer?: unknown
+  trailerNeedsReassignment: boolean
+}
+
+function isAnyResourceMarked(resources: FakeResourceMarks[]) {
+  return resources.some(
+    (r) => r.driverNeedsReassignment || r.tractorNeedsReassignment || r.trailerNeedsReassignment,
+  )
+}
+
 /**
  * Un fake no puede armar una alerta que el backend no produce. Falla al armarlo si hay una marca
- * sin conductor, un conductor marcado con el viaje sin marcar, el viaje marcado fuera de pendiente de
+ * sin su recurso, un recurso marcado con el viaje sin marcar, el viaje marcado fuera de pendiente de
  * inicio y en ruta, o (en el detalle, que trae todas las marcas) el viaje marcado sin ninguna.
  */
 function assertTripAlertIsPossible(
   service: { status: string; needsReassignment: boolean },
-  drivers: { driver?: unknown; driverNeedsReassignment: boolean }[],
+  resources: FakeResourceMarks[],
   seesEveryMark: boolean,
 ) {
-  if (drivers.some((d) => d.driverNeedsReassignment && d.driver == null)) {
+  if (resources.some((r) => r.driverNeedsReassignment && r.driver == null)) {
     throw new Error('fake imposible: una marca sin conductor')
   }
-  const anyDriverMarked = drivers.some((d) => d.driverNeedsReassignment)
-  if (anyDriverMarked && !service.needsReassignment) {
-    throw new Error('fake imposible: un conductor marcado con el viaje sin marcar')
+  if (resources.some((r) => r.tractorNeedsReassignment && r.tractor == null)) {
+    throw new Error('fake imposible: una marca sin tracto')
   }
-  if (seesEveryMark && service.needsReassignment && !anyDriverMarked) {
-    throw new Error('fake imposible: el viaje marcado sin ningún conductor marcado')
+  if (resources.some((r) => r.trailerNeedsReassignment && r.trailer == null)) {
+    throw new Error('fake imposible: una marca sin carreta')
+  }
+  const anyResourceMarked = isAnyResourceMarked(resources)
+  if (anyResourceMarked && !service.needsReassignment) {
+    throw new Error('fake imposible: un recurso marcado con el viaje sin marcar')
+  }
+  if (seesEveryMark && service.needsReassignment && !anyResourceMarked) {
+    throw new Error('fake imposible: el viaje marcado sin ningún recurso marcado')
   }
   if (service.needsReassignment && !['PENDING_START', 'IN_PROGRESS'].includes(service.status)) {
     throw new Error(`fake imposible: viaje marcado en ${service.status}`)
@@ -103,7 +124,7 @@ export function fakeServiceSummary(
     ...overrides,
   }
   // El listado solo trae la marca del viaje, así que se pide explícita en los overrides. Sin las de
-  // cada conductor no hay nada contra qué cruzarla: se valida solo el estado.
+  // cada recurso no hay nada contra qué cruzarla: se valida solo el estado.
   assertTripAlertIsPossible(service, [], false)
   return service
 }
@@ -331,7 +352,9 @@ export function fakeServiceDetail(
     driver: null,
     driverNeedsReassignment: false,
     tractor: null,
+    tractorNeedsReassignment: false,
     trailer: null,
+    trailerNeedsReassignment: false,
     startDateTime: null,
     endDateTime: null,
     additionalResources: [],
@@ -348,14 +371,11 @@ export function fakeServiceDetail(
     updatedAt: '2026-08-26T13:20:00.39289Z',
     ...overrides,
   }
-  // Como el backend: el viaje se marca si se marca su conductor o alguno de sus refuerzos.
-  const anyDriverMarked =
-    service.driverNeedsReassignment ||
-    service.additionalResources.some((resource) => resource.driverNeedsReassignment)
+  const resources = [service, ...service.additionalResources]
   if (overrides.needsReassignment === undefined) {
-    service.needsReassignment = anyDriverMarked
+    service.needsReassignment = isAnyResourceMarked(resources)
   }
-  assertTripAlertIsPossible(service, [service, ...service.additionalResources], true)
+  assertTripAlertIsPossible(service, resources, true)
   return service
 }
 
@@ -543,7 +563,9 @@ export function fakeAdditionalResource(
     driver: { id: 8, fullName: 'Ana Ríos Chávez' },
     driverNeedsReassignment: false,
     tractor: { kind: 'TRACTOR', id: 11, plate: 'V1B-911' },
+    tractorNeedsReassignment: false,
     trailer: null,
+    trailerNeedsReassignment: false,
     // Ni 10 ni 500 caracteres: son los dos literales de los mensajes de validación, y
     // con cualquiera de ellos un contador no se distinguiría de un límite impreso.
     reason: 'Relevo por descanso reglamentario del conductor principal, coordinado con la garita.',

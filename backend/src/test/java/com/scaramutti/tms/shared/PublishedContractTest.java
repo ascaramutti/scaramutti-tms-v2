@@ -131,6 +131,22 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_requiresTheUnitFlagsInTheTripDetailAndInEachReinforcement_notInTheList() {
+        JsonPath contract = publishedContract();
+
+        for (String schema : List.of("ServiceDetailResponse", "ServiceAdditionalResourceResponse")) {
+            for (String flag : List.of("tractorNeedsReassignment", "trailerNeedsReassignment")) {
+                String at = "components.schemas." + schema + ".";
+                assertTrue(contract.getList(at + "required").contains(flag), schema + " no exige " + flag);
+                assertEquals("boolean", contract.getString(at + "properties." + flag + ".type"), schema + "." + flag);
+            }
+        }
+        assertEquals(List.of("needsReassignment"),
+            contract.getMap("components.schemas.ServiceSummaryResponse.properties").keySet().stream()
+                .map(Object::toString).filter(property -> property.endsWith("eedsReassignment")).toList());
+    }
+
+    @Test
     void publishedContract_keepsEachOperationUnderItsOwnPath() {
         given()
             // el documento se sirve en la RAIZ, fuera del prefijo de la API y de su filtro de auth

@@ -30,8 +30,16 @@ public record ServiceAdditionalResourceResponse(
     @Schema(nullable = true, description = "Tracto sumado; null si este refuerzo no incluyó ninguno")
     FleetUnitRef tractor,
 
+    @Schema(description = "true si el viaje está pendiente de inicio o en ruta y el tracto de este refuerzo está de "
+        + "baja. Siempre presente; false si el refuerzo no incluyó tracto")
+    boolean tractorNeedsReassignment,
+
     @Schema(nullable = true, description = "Carreta sumada; null si este refuerzo no incluyó ninguna")
     FleetUnitRef trailer,
+
+    @Schema(description = "true si el viaje está pendiente de inicio o en ruta y la carreta de este refuerzo está de "
+        + "baja. Siempre presente; false si el refuerzo no incluyó carreta")
+    boolean trailerNeedsReassignment,
 
     @Schema(description = "Por qué se sumó. Obligatorio al crearlo, así que nunca viaja vacío")
     String reason,

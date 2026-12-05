@@ -2774,7 +2774,8 @@ paths:
 
         **Con viajes en curso se permite igual.** La respuesta trae en
         `activeServices` los viajes pendientes de inicio o en ruta que la
-        tienen. No existe una operación para cambiarles el tracto o la carreta.
+        tienen: desde ese momento `needsReassignment` vale `true` en cada uno.
+        No existe una operación para cambiarles el tracto o la carreta.
 
         Rastro: una fila `DEACTIVATED` con el motivo. `updatedBy` y
         `deactivatedBy` pasan a ser quien tiene la sesión. Idempotente: sobre
@@ -2836,8 +2837,9 @@ paths:
       summary: Reactivar una unidad de flota
       description: |
         Vuelve a dejar activa la unidad y limpia los tres datos de la baja (el
-        motivo, cuándo y quién): los combos la ofrecen otra vez y se acepta de
-        nuevo en viajes y retiros. No pide motivo. Sin cuerpo: si llega uno, o
+        motivo, cuándo y quién): los combos la ofrecen otra vez, se acepta de
+        nuevo en viajes y retiros, y los viajes en curso que la tienen dejan de
+        pedir reasignación por ella. No pide motivo. Sin cuerpo: si llega uno, o
         cualquier `Content-Type`, se ignora.
 
         Rastro: una fila `REACTIVATED`, sin motivo. `updatedBy` pasa a ser quien
@@ -6666,13 +6668,15 @@ components:
 
         Una fila puede traer los tres recursos, uno solo o cualquier combinación: es el
         pedido que la creó, no un recurso suelto. Los que no participaron viajan en null.
-      required: [id, reason, assignedBy, assignedAt, driverNeedsReassignment]
+      required: [id, reason, assignedBy, assignedAt, driverNeedsReassignment, tractorNeedsReassignment, trailerNeedsReassignment]
       properties:
         id:         { type: integer, format: int64 }
         driver:     { oneOf: [{ $ref: '#/components/schemas/DriverRef' }], type: ['object', 'null'] }
         driverNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y el conductor de ESTE refuerzo ya no se puede asignar (mismos tres motivos que el del viaje). Siempre presente; false si el refuerzo no incluyó conductor.' }
         tractor:    { oneOf: [{ $ref: '#/components/schemas/FleetUnitRef' }], type: ['object', 'null'] }
+        tractorNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y el tracto de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó tracto.' }
         trailer:    { oneOf: [{ $ref: '#/components/schemas/FleetUnitRef' }], type: ['object', 'null'] }
+        trailerNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y la carreta de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó carreta.' }
         reason:     { type: string, maxLength: 500, description: 'Por qué se sumó. Obligatorio al crearlo, así que nunca viaja vacío.' }
         assignedBy: { $ref: '#/components/schemas/UserRef' }
         assignedAt: { type: string, format: date-time }
@@ -6691,7 +6695,7 @@ components:
 
         Los REFUERZOS viajan en `additionalResources` desde que existe el endpoint que
         los suma: lista vacía mientras no haya ninguno, NUNCA null.
-      required: [id, code, client, origin, destination, tentativeDate, tripScope, cargoType, weightKg, status, needsReassignment, driver, driverNeedsReassignment, tractor, trailer, additionalResources, events, createdBy, createdAt, updatedAt]
+      required: [id, code, client, origin, destination, tentativeDate, tripScope, cargoType, weightKg, status, needsReassignment, driver, driverNeedsReassignment, tractor, tractorNeedsReassignment, trailer, trailerNeedsReassignment, additionalResources, events, createdBy, createdAt, updatedAt]
       properties:
         id:            { type: integer, format: int64 }
         code:          { type: string, example: 'SRV-0042' }
@@ -6709,11 +6713,13 @@ components:
         price:         { type: number, format: double, description: 'Ausente para el rol de despacho' }
         currencyCode:  { type: string, pattern: '^[A-Z]{3}$', description: 'Ausente para el rol de despacho' }
         status:        { $ref: '#/components/schemas/ServiceStatus' }
-        needsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.' }
+        needsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.' }
         driver:        { oneOf: [{ $ref: '#/components/schemas/DriverRef' }], type: ['object', 'null'] }
         driverNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y su conductor ya no se puede asignar (trabajador dado de baja, ficha apagada o cargo distinto de conductor): hay que reasignarlo. Se deriva en cada lectura, sin columna. Siempre presente; false si el viaje no tiene conductor, y en los viajes pendientes de asignación, completados, cancelados o eliminados.' }
         tractor:       { oneOf: [{ $ref: '#/components/schemas/FleetUnitRef' }], type: ['object', 'null'] }
+        tractorNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y su tracto está de baja. Siempre presente; false si el viaje no tiene tracto.' }
         trailer:       { oneOf: [{ $ref: '#/components/schemas/FleetUnitRef' }], type: ['object', 'null'] }
+        trailerNeedsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y su carreta está de baja. Siempre presente; false si el viaje no lleva carreta.' }
         startDateTime: { type: [string, 'null'], format: date-time, description: 'Inicio real. Lo fija la transición a "en ruta" y la edición lo corrige; null mientras el viaje no haya arrancado' }
         endDateTime:   { type: [string, 'null'], format: date-time, description: 'Fin real. Lo fija la transición a "completado" y la edición lo corrige; null mientras el viaje no haya cerrado' }
         additionalResources:
@@ -6853,7 +6859,7 @@ components:
         tentativeDate: { type: string, format: date }
         tripScope:     { $ref: '#/components/schemas/TripScope' }
         status:        { $ref: '#/components/schemas/ServiceStatus' }
-        needsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.' }
+        needsReassignment: { type: boolean, description: 'true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.' }
         driver:        { oneOf: [{ $ref: '#/components/schemas/DriverRef' }], type: ['object', 'null'] }
         tractor:       { oneOf: [{ $ref: '#/components/schemas/FleetUnitRef' }], type: ['object', 'null'] }
         price:         { type: number, format: double, description: 'Ausente para el rol dispatcher' }

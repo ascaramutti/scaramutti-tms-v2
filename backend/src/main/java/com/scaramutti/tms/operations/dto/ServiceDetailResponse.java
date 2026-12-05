@@ -66,8 +66,10 @@ public record ServiceDetailResponse(
     ServiceStatus status,
 
     @Schema(description = "true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se "
-        + "puede asignar: el conductor principal o el de algún refuerzo (los vehículos no cuentan). Hay que "
-        + "reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente")
+        + "puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor "
+        + "no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o "
+        + "una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. "
+        + "Se deriva en cada lectura, sin columna. Siempre presente")
     boolean needsReassignment,
 
     @Schema(nullable = true, description = "Conductor asignado; null mientras el viaje esté pendiente de asignación")
@@ -81,8 +83,16 @@ public record ServiceDetailResponse(
     @Schema(nullable = true, description = "Tracto asignado; null mientras el viaje esté pendiente de asignación")
     FleetUnitRef tractor,
 
+    @Schema(description = "true si el viaje está pendiente de inicio o en ruta y su tracto está de baja. "
+        + "Siempre presente; false si el viaje no tiene tracto")
+    boolean tractorNeedsReassignment,
+
     @Schema(nullable = true, description = "Carreta asignada; puede seguir en null después de asignar, porque es opcional")
     FleetUnitRef trailer,
+
+    @Schema(description = "true si el viaje está pendiente de inicio o en ruta y su carreta está de baja. "
+        + "Siempre presente; false si el viaje no lleva carreta")
+    boolean trailerNeedsReassignment,
 
     /*
      * Las fechas reales viajan aca porque la EDICION las corrige: sin poder leerlas, el formulario

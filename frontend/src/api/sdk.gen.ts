@@ -1492,7 +1492,8 @@ export const updateFleetUnit = <ThrowOnError extends boolean = false>(options: O
  *
  * **Con viajes en curso se permite igual.** La respuesta trae en
  * `activeServices` los viajes pendientes de inicio o en ruta que la
- * tienen. No existe una operación para cambiarles el tracto o la carreta.
+ * tienen: desde ese momento `needsReassignment` vale `true` en cada uno.
+ * No existe una operación para cambiarles el tracto o la carreta.
  *
  * Rastro: una fila `DEACTIVATED` con el motivo. `updatedBy` y
  * `deactivatedBy` pasan a ser quien tiene la sesión. Idempotente: sobre
@@ -1527,8 +1528,9 @@ export const deactivateFleetUnit = <ThrowOnError extends boolean = false>(option
  * Reactivar una unidad de flota
  *
  * Vuelve a dejar activa la unidad y limpia los tres datos de la baja (el
- * motivo, cuándo y quién): los combos la ofrecen otra vez y se acepta de
- * nuevo en viajes y retiros. No pide motivo. Sin cuerpo: si llega uno, o
+ * motivo, cuándo y quién): los combos la ofrecen otra vez, se acepta de
+ * nuevo en viajes y retiros, y los viajes en curso que la tienen dejan de
+ * pedir reasignación por ella. No pide motivo. Sin cuerpo: si llega uno, o
  * cualquier `Content-Type`, se ignora.
  *
  * Rastro: una fila `REACTIVATED`, sin motivo. `updatedBy` pasa a ser quien

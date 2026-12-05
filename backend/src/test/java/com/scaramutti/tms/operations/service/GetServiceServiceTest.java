@@ -17,15 +17,20 @@ import com.scaramutti.tms.shared.repository.ServiceEventRepository;
 import com.scaramutti.tms.shared.repository.ServiceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mapstruct.factory.Mappers;
 
 import com.scaramutti.tms.operations.dto.ServiceAdditionalResourceResponse;
+import com.scaramutti.tms.operations.dto.ServiceDetailResponse;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -83,7 +88,7 @@ class GetServiceServiceTest {
         // feliz no: sin este doble, el NPE taparia lo que de verdad se esta midiendo.
         when(serviceRepository.findAssignedResources(1L)).thenReturn(
             new ServiceRepository.ServiceAssignedResourcesRow(
-                null, null, null, null, null, null, false, false));
+                null, null, null, null, null, null, false, false, false, false));
         when(userLookup.requireAllById(any())).thenAnswer(invocation -> {
             List<Integer> requested = invocation.getArgument(0);
             Map<Integer, UserResponse> found = new LinkedHashMap<>();
@@ -149,7 +154,7 @@ class GetServiceServiceTest {
         // lote por la bitacora y el caso pasaria aunque el concat no existiera.
         when(serviceAssignmentRepository.listByServiceId(1L)).thenReturn(List.of(
             new ServiceAdditionalResourceRow(10L, 4, "ZTEST Conductor", null, null, null, null,
-                "Relevo", 9, OffsetDateTime.parse("2026-07-01T10:00:00Z"), false)));
+                "Relevo", 9, OffsetDateTime.parse("2026-07-01T10:00:00Z"), false, false, false)));
 
         getServiceService.getService(1L);
 
@@ -166,7 +171,39 @@ class GetServiceServiceTest {
     private static ServiceAdditionalResourceRow aReinforcementRow(
             long id, int driverId, String reason) {
         return new ServiceAdditionalResourceRow(id, driverId, "ZTEST Conductor",
-            null, null, null, null, reason, 1, OffsetDateTime.parse("2026-07-01T10:00:00Z"), false);
+            null, null, null, null, reason, 1, OffsetDateTime.parse("2026-07-01T10:00:00Z"), false, false, false);
+    }
+
+    static Stream<Arguments> oneFlagAtATime() {
+        return Stream.of(Arguments.of(true, false, false), Arguments.of(false, true, false),
+            Arguments.of(false, false, true));
+    }
+
+    @ParameterizedTest(name = "conductor {0}, tracto {1}, carreta {2}")
+    @MethodSource("oneFlagAtATime")
+    void getService_keepsEachFlagOfTheTripInItsOwnField(boolean driver, boolean tractor, boolean trailer) {
+        when(serviceRepository.findAssignedResources(1L)).thenReturn(
+            new ServiceRepository.ServiceAssignedResourcesRow(
+                4, "ZTEST Conductor", 9, "ZK1001", 11, "ZK1002", driver, tractor, trailer, true));
+
+        ServiceDetailResponse detail = getServiceService.getService(1L);
+
+        assertEquals(List.of(driver, tractor, trailer, true), List.of(detail.driverNeedsReassignment(),
+            detail.tractorNeedsReassignment(), detail.trailerNeedsReassignment(), detail.needsReassignment()));
+    }
+
+    @ParameterizedTest(name = "conductor {0}, tracto {1}, carreta {2}")
+    @MethodSource("oneFlagAtATime")
+    void getService_keepsEachFlagOfAReinforcementInItsOwnField(boolean driver, boolean tractor, boolean trailer) {
+        when(serviceAssignmentRepository.listByServiceId(1L)).thenReturn(List.of(
+            new ServiceAdditionalResourceRow(10L, 4, "ZTEST Conductor", 9, "ZK1001", 11, "ZK1002",
+                "Relevo", 1, OffsetDateTime.parse("2026-07-01T10:00:00Z"), driver, tractor, trailer)));
+
+        ServiceAdditionalResourceResponse resource =
+            getServiceService.getService(1L).additionalResources().get(0);
+
+        assertEquals(List.of(driver, tractor, trailer), List.of(resource.driverNeedsReassignment(),
+            resource.tractorNeedsReassignment(), resource.trailerNeedsReassignment()));
     }
 
     @Test
