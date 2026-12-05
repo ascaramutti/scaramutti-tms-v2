@@ -105,8 +105,10 @@ public class GetServiceService {
             resources.driverNeedsReassignment(),
             serviceServiceMapper.toFleetUnitRef(
                 FleetUnitKind.TRACTOR, resources.tractorId(), resources.tractorPlate()),
+            resources.tractorNeedsReassignment(),
             serviceServiceMapper.toFleetUnitRef(
                 FleetUnitKind.TRAILER, resources.trailerId(), resources.trailerPlate()),
+            resources.trailerNeedsReassignment(),
             toAdditionalResourceResponses(additionalResources, authorsById),
             toEventResponses(events, authorsById),
             summaryOf(service.createdBy, authorsById));

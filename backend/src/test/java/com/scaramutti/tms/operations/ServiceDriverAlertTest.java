@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Las alertas de reasignacion de un viaje pendiente de inicio o en ruta: la del conductor principal
  * (trabajador dado de baja, ficha apagada o cargo distinto de conductor), la de cada refuerzo (solo en
- * el detalle) y la del viaje, que junta las dos. Se derivan en cada lectura; la del viaje viaja en el
+ * el detalle) y lo que ponen las dos en la del viaje. Se derivan en cada lectura; la del viaje viaja en el
  * listado y en el detalle, y la del principal y las de los refuerzos, solo en el detalle.
  */
 @QuarkusTest
@@ -297,7 +297,7 @@ class ServiceDriverAlertTest {
         assertTripAlert(true, id, "IN_PROGRESS", "los dos");
     }
 
-    /** Todos sanos, y un refuerzo sin conductor (solo tracto), que no cuenta: el viaje no se marca. */
+    /** Todos sanos, y un refuerzo sin conductor, solo con un tracto activo: el viaje no se marca. */
     @Test
     void theTrip_isNotFlagged_whenEveryDriverIsAssignable() {
         long id = trip("IN_PROGRESS", driverWith("ninguno"));

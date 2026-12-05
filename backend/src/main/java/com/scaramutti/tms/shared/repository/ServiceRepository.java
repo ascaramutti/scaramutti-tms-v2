@@ -43,7 +43,7 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
             + "c.id AS client_id, c.name AS client_name, c.ruc, c.phone, c.contact_name, "
             + "s.driver_id, " + WorkerRepository.fullNameExpression("w") + " AS driver_name, "
             + "s.tractor_id, tra.plate AS tractor_plate, "
-            + needsReassignment("s", "d", "w", "drole") + " AS needs_reassignment "
+            + needsReassignment("s", "d", "w", "drole", "tra", "tri") + " AS needs_reassignment "
             + fromAndWhere(query, params, ASSIGNED_RESOURCE_JOINS)
             + " ORDER BY s.created_at DESC, s.id DESC LIMIT :pageSize OFFSET :pageOffset";
 
@@ -87,41 +87,59 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
      * pendientes de asignacion no tienen conductor, y los cerrados son historia: no se reasignan.
      */
     static String driverNeedsReassignment(String service, String driver, String worker, String role) {
-        return "(" + service + ".status IN ('" + ServiceStatus.PENDING_START.name() + "', '"
-            + ServiceStatus.IN_PROGRESS.name() + "') AND "
+        return "(" + tripAwaitsItsResources(service) + " AND "
             + DriverRepository.notAssignableToday(driver, worker, role) + ")";
     }
 
+    /** Con IS FALSE y no con NOT: sin unidad, la union externa trae null y la marca tiene que salir false. */
+    static String fleetUnitNeedsReassignment(String service, String unit) {
+        return "(" + tripAwaitsItsResources(service) + " AND " + unit + ".is_active IS FALSE)";
+    }
+
+    private static String tripAwaitsItsResources(String service) {
+        return service + ".status IN ('" + ServiceStatus.PENDING_START.name() + "', '"
+            + ServiceStatus.IN_PROGRESS.name() + "')";
+    }
+
     /**
-     * La alerta del VIAJE: la del conductor principal o la de alguno de sus refuerzos, con la MISMA
-     * expresion sobre los alias de cada uno. Por subconsulta y no por union: un viaje tiene varios
-     * refuerzos y una union multiplicaria sus filas en el listado. Un refuerzo sin conductor no cuenta.
-     * El alias del viaje no puede ser ra, rd, rw ni rrole: la subconsulta los usa y la correlacion se
-     * resolveria contra ella.
+     * La alerta del VIAJE: la de alguno de sus recursos, principales o de refuerzo. Los refuerzos van por
+     * subconsulta y no por union: un viaje tiene varios y una union multiplicaria sus filas en el listado.
+     * El alias del viaje no puede ser ra, rd, rw, rrole, rtra ni rtri: la subconsulta los usa y la
+     * correlacion se resolveria contra ella.
      */
-    static String needsReassignment(String service, String driver, String worker, String role) {
-        return "(" + driverNeedsReassignment(service, driver, worker, role)
+    static String needsReassignment(String service, String driver, String worker, String role,
+            String tractor, String trailer) {
+        return "(" + anyResourceNeedsReassignment(service, driver, worker, role, tractor, trailer)
             + " OR EXISTS (SELECT 1 FROM operaciones.service_assignments ra "
-            + "JOIN public.drivers rd ON rd.id = ra.driver_id "
+            + "LEFT JOIN public.drivers rd ON rd.id = ra.driver_id "
             + "LEFT JOIN public.workers rw ON rw.id = rd.worker_id "
             + "LEFT JOIN public.roles rrole ON rrole.id = rw.role_id "
+            + "LEFT JOIN public.tractors rtra ON rtra.id = ra.tractor_id "
+            + "LEFT JOIN public.trailers rtri ON rtri.id = ra.trailer_id "
             + "WHERE ra.service_id = " + service + ".id AND "
-            + driverNeedsReassignment(service, "rd", "rw", "rrole") + "))";
+            + anyResourceNeedsReassignment(service, "rd", "rw", "rrole", "rtra", "rtri") + "))";
+    }
+
+    private static String anyResourceNeedsReassignment(String service, String driver, String worker,
+            String role, String tractor, String trailer) {
+        return "(" + driverNeedsReassignment(service, driver, worker, role)
+            + " OR " + fleetUnitNeedsReassignment(service, tractor)
+            + " OR " + fleetUnitNeedsReassignment(service, trailer) + ")";
     }
 
     /**
      * Uniones para traer el conductor y el tracto ya asignados. Son EXTERNAS: un viaje pendiente
-     * de asignacion no tiene ninguno, y con uniones internas desapareceria del listado — que es
+     * de asignacion no tiene ninguno, y con uniones internas desapareceria del listado, que es
      * justo el estado en el que mas se lo busca.
      *
-     * <p>La carreta no viaja en la fila del listado: es opcional y la tabla no la muestra. Vive
-     * en el detalle.
+     * <p>La carreta se une solo para la alerta del viaje: su placa no viaja en la fila del listado.
      */
     private static final String ASSIGNED_RESOURCE_JOINS =
         "LEFT JOIN public.drivers d ON d.id = s.driver_id "
             + "LEFT JOIN public.workers w ON w.id = d.worker_id "
             + "LEFT JOIN public.roles drole ON drole.id = w.role_id "
-            + "LEFT JOIN public.tractors tra ON tra.id = s.tractor_id ";
+            + "LEFT JOIN public.tractors tra ON tra.id = s.tractor_id "
+            + "LEFT JOIN public.trailers tri ON tri.id = s.trailer_id ";
 
     /** Total de servicios que matchean los filtros. Reusa el MISMO FROM+WHERE que la pagina. */
     public long countSearch(ListServicesQuery query) {
@@ -245,7 +263,9 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
             "SELECT s.driver_id, " + WorkerRepository.fullNameExpression("w") + " AS driver_name, "
                 + "s.tractor_id, tra.plate AS tractor_plate, s.trailer_id, tri.plate AS trailer_plate, "
                 + driverNeedsReassignment("s", "d", "w", "drole") + " AS driver_needs_reassignment, "
-                + needsReassignment("s", "d", "w", "drole") + " AS needs_reassignment "
+                + fleetUnitNeedsReassignment("s", "tra") + " AS tractor_needs_reassignment, "
+                + fleetUnitNeedsReassignment("s", "tri") + " AS trailer_needs_reassignment, "
+                + needsReassignment("s", "d", "w", "drole", "tra", "tri") + " AS needs_reassignment "
                 + "FROM operaciones.services s "
                 + "LEFT JOIN public.drivers d ON d.id = s.driver_id "
                 + "LEFT JOIN public.workers w ON w.id = d.worker_id "
@@ -267,7 +287,7 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
             toInteger(row.get(0)), (String) row.get(1),
             toInteger(row.get(2)), (String) row.get(3),
             toInteger(row.get(4)), (String) row.get(5),
-            (Boolean) row.get(6), (Boolean) row.get(7));
+            (Boolean) row.get(6), (Boolean) row.get(7), (Boolean) row.get(8), (Boolean) row.get(9));
     }
 
     /**
@@ -282,10 +302,12 @@ public class ServiceRepository implements PanacheRepositoryBase<Service, Long> {
         Integer trailerId,
         String trailerPlate,
         boolean driverNeedsReassignment,
+        boolean tractorNeedsReassignment,
+        boolean trailerNeedsReassignment,
         boolean needsReassignment
     ) {
         static final ServiceAssignedResourcesRow EMPTY =
-            new ServiceAssignedResourcesRow(null, null, null, null, null, null, false, false);
+            new ServiceAssignedResourcesRow(null, null, null, null, null, null, false, false, false, false);
     }
 
     /** Las columnas de id llegan como {@code Number} de ancho variable segun el driver. */

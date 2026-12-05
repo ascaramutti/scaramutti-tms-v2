@@ -1890,7 +1890,15 @@ export type ServiceAdditionalResourceResponse = {
      */
     driverNeedsReassignment: boolean;
     tractor?: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y el tracto de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó tracto.
+     */
+    tractorNeedsReassignment: boolean;
     trailer?: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y la carreta de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó carreta.
+     */
+    trailerNeedsReassignment: boolean;
     /**
      * Por qué se sumó. Obligatorio al crearlo, así que nunca viaja vacío.
      */
@@ -1937,7 +1945,7 @@ export type ServiceDetailResponse = {
     currencyCode?: string;
     status: ServiceStatus;
     /**
-     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
+     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
      */
     needsReassignment: boolean;
     driver: DriverRef | null;
@@ -1946,7 +1954,15 @@ export type ServiceDetailResponse = {
      */
     driverNeedsReassignment: boolean;
     tractor: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y su tracto está de baja. Siempre presente; false si el viaje no tiene tracto.
+     */
+    tractorNeedsReassignment: boolean;
     trailer: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y su carreta está de baja. Siempre presente; false si el viaje no lleva carreta.
+     */
+    trailerNeedsReassignment: boolean;
     /**
      * Inicio real. Lo fija la transición a "en ruta" y la edición lo corrige; null mientras el viaje no haya arrancado
      */
@@ -2100,7 +2116,7 @@ export type ServiceSummaryResponse = {
     tripScope: TripScope;
     status: ServiceStatus;
     /**
-     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
+     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
      */
     needsReassignment: boolean;
     driver: DriverRef | null;
