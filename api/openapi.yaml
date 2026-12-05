@@ -2244,6 +2244,51 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /fleet-units/{kind}/{id}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/FleetKind'
+      - $ref: '#/components/parameters/FleetUnitId'
+    post:
+      tags: [Fleet]
+      operationId: reactivateFleetUnit
+      summary: Reactivar una unidad de flota
+      description: |
+        Vuelve a dejar activa la unidad y limpia los tres datos de la baja (el
+        motivo, cuándo y quién): los combos la ofrecen otra vez y se acepta de
+        nuevo en viajes y retiros. No pide motivo. Sin cuerpo: si llega uno, o
+        cualquier `Content-Type`, se ignora.
+
+        Rastro: una fila `REACTIVATED`, sin motivo. `updatedBy` pasa a ser quien
+        tiene la sesión. Idempotente: sobre una unidad activa responde `200` sin
+        cambio, sin fila de rastro y sin tocar `updatedBy` ni `updatedAt`.
+
+        Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+        del tope (otra operación retiene la unidad, o la cuenta de quien
+        firma), `409 FLT-007`: es transitorio y no entra en la cadena de abajo.
+        Un viaje o un retiro de almacén que se está guardando con la unidad no
+        la retiene.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `404 FLT-001` → `403
+        COM-003` (quien escribe, releído de la base) → `200`.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      responses:
+        '200':
+          description: La unidad, con la forma de su ficha
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDetailResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /drivers:
     get:
       tags: [SharedCatalogs]

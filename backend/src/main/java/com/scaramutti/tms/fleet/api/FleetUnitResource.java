@@ -101,4 +101,15 @@ public class FleetUnitResource {
             fleetUnitResourceMapper.toDeactivateFleetUnitCommand(kind, id, fleetUnitDeactivateRequest));
         return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(deactivated));
     }
+
+    /** Sin {@code @Consumes}: no lee cuerpo, y un {@code Content-Type} ajeno no tiene por que dar 415. */
+    @POST
+    @Path("/{kind}/{id}/reactivate")
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDetailResponse> reactivateFleetUnit(
+        @PathParam("kind") FleetUnitKind kind,
+        @PathParam("id")   Integer id
+    ) {
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(fleetUnitService.reactivateFleetUnit(kind, id)));
+    }
 }

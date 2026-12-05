@@ -4469,6 +4469,52 @@ export type DeactivateFleetUnitResponses = {
 
 export type DeactivateFleetUnitResponse = DeactivateFleetUnitResponses[keyof DeactivateFleetUnitResponses];
 
+export type ReactivateFleetUnitData = {
+    body?: never;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/reactivate';
+};
+
+export type ReactivateFleetUnitErrors = {
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type ReactivateFleetUnitError = ReactivateFleetUnitErrors[keyof ReactivateFleetUnitErrors];
+
+export type ReactivateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type ReactivateFleetUnitResponse = ReactivateFleetUnitResponses[keyof ReactivateFleetUnitResponses];
+
 export type ListDriversData = {
     body?: never;
     path?: never;

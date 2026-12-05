@@ -1213,6 +1213,20 @@ class ServiceAssignmentResourceTest {
         assignExpecting(id, payload, 400).body("code", equalTo("COM-001")).body("detail", equalTo(expectedDetail));
     }
 
+    @ParameterizedTest
+    @CsvSource({"TRACTOR,tractorId", "TRAILER,trailerId"})
+    void assign_aUnitReactivatedThroughTheFleet_isAcceptedAgain(String kind, String field) {
+        long id = createService();
+        Map<String, Object> payload = assignmentPayload();
+        String unit = "/fleet-units/" + kind + "/" + payload.get(field);
+        given().header("Authorization", "Bearer " + adminToken).contentType(ContentType.JSON)
+            .body(Map.of("reason", "Vendida")).when().post(unit + "/deactivate").then().statusCode(200);
+        given().header("Authorization", "Bearer " + adminToken).when().post(unit + "/reactivate").then()
+            .statusCode(200);
+
+        assign(id, payload).body("status", equalTo("PENDING_START"));
+    }
+
     @Test
     void assign_whenRejectedByAnInvalidResource_writesNothing() {
         long id = createService();
