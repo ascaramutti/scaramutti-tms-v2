@@ -10,6 +10,7 @@ import com.scaramutti.tms.fleet.model.FleetUnitAuditField;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.model.TrailerFamily;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
+import com.scaramutti.tms.fleet.service.cmd.DeactivateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
 import com.scaramutti.tms.fleet.service.cmd.UpdateFleetUnitCommand;
 import com.scaramutti.tms.shared.entity.EscortVehicle;
@@ -143,6 +144,32 @@ public class FleetUnitService {
         return getFleetUnit(kind, id);
     }
 
+    @Transactional
+    public FleetUnitDetailResponse deactivateFleetUnit(DeactivateFleetUnitCommand deactivateFleetUnitCommand) {
+        FleetUnitKind kind = deactivateFleetUnitCommand.kind();
+        Integer id = deactivateFleetUnitCommand.id();
+        String reason = deactivateFleetUnitCommand.reason();
+        if (reason == null || reason.length() < MIN_REASON_LENGTH) {
+            throw FleetError.DEACTIVATION_REASON_REQUIRED.toException();
+        }
+        if (!exists(kind, id)) {
+            throw FleetError.NOT_FOUND.toException();
+        }
+        rejectDisabledWriter();
+        LockedActivation unit = lockThenFindActivation(kind, id);
+        if (!unit.active()) {
+            return getFleetUnit(kind, id);
+        }
+
+        Integer actorId = currentUser.requireId();
+        fleetUnitWriteLock.writeTranslatingConflicts(() -> {
+            unit.deactivation().accept(reason, actorId);
+            fleetUnitAuditLogRepository.persist(trailRow(kind, id, FleetUnitAuditChangeType.DEACTIVATED,
+                FleetUnitAuditField.IS_ACTIVE, "true", "false", reason, actorId));
+        });
+        return getFleetUnit(kind, id);
+    }
+
     private static String requireShapedPlate(String rawPlate) {
         return FleetPlates.normalize(rawPlate)
             .orElseThrow(() -> CommonError.VALIDATION_FAILED.toException(
@@ -244,6 +271,47 @@ public class FleetUnitService {
                         escort.detail = wanted.detail();
                         escort.updatedBy = actorId;
                     });
+            }
+            default -> throw new IllegalArgumentException("Tipo de unidad sin tabla: " + kind);
+        }
+    }
+
+    private record LockedActivation(boolean active, BiConsumer<String, Integer> deactivation) {}
+
+    private LockedActivation lockThenFindActivation(FleetUnitKind kind, Integer id) {
+        switch (kind) {
+            case TRACTOR -> {
+                Tractor tractor = fleetUnitWriteLock.lockThenFind(Tractor.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedActivation(Boolean.TRUE.equals(tractor.isActive), (reason, actorId) -> {
+                    tractor.isActive = false;
+                    tractor.deactivationReason = reason;
+                    tractor.deactivatedAt = DateUtils.nowUtcMicros();
+                    tractor.deactivatedBy = actorId;
+                    tractor.updatedBy = actorId;
+                });
+            }
+            case TRAILER -> {
+                Trailer trailer = fleetUnitWriteLock.lockThenFind(Trailer.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedActivation(Boolean.TRUE.equals(trailer.isActive), (reason, actorId) -> {
+                    trailer.isActive = false;
+                    trailer.deactivationReason = reason;
+                    trailer.deactivatedAt = DateUtils.nowUtcMicros();
+                    trailer.deactivatedBy = actorId;
+                    trailer.updatedBy = actorId;
+                });
+            }
+            case ESCORT -> {
+                EscortVehicle escort = fleetUnitWriteLock.lockThenFind(EscortVehicle.class, id)
+                    .orElseThrow(FleetError.NOT_FOUND::toException);
+                return new LockedActivation(Boolean.TRUE.equals(escort.isActive), (reason, actorId) -> {
+                    escort.isActive = false;
+                    escort.deactivationReason = reason;
+                    escort.deactivatedAt = DateUtils.nowUtcMicros();
+                    escort.deactivatedBy = actorId;
+                    escort.updatedBy = actorId;
+                });
             }
             default -> throw new IllegalArgumentException("Tipo de unidad sin tabla: " + kind);
         }

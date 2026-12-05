@@ -309,6 +309,22 @@ class WarehouseWithdrawalResourceTest {
         .when().post("/warehouse/withdrawals").then().statusCode(400).body("code", equalTo("WH-004"));
     }
 
+    @Test
+    void create_aTractorDeactivatedThroughTheFleet_returns400_WH004() {
+        int productId = fixtures.seedProduct("ZTEST_WD TractorDeBaja");
+        int workerId = fixtures.seedWorker("ZTESTW317");
+        int tractorId = fixtures.seedTractor("ZT0424", true);
+        String token = login("admin", "Admin1234");
+        fixtures.seedOpeningBalance(productId, "10", token);
+        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+            .body("{\"reason\":\"Vendida\"}")
+        .when().post("/fleet-units/TRACTOR/" + tractorId + "/deactivate").then().statusCode(200);
+
+        given().header("Authorization", "Bearer " + token).contentType(ContentType.JSON)
+            .body("{\"productId\":" + productId + ",\"quantity\":1,\"receivedByWorkerId\":" + workerId + ",\"tractorId\":" + tractorId + "}")
+        .when().post("/warehouse/withdrawals").then().statusCode(400).body("code", equalTo("WH-004"));
+    }
+
     // ---------- POST: validación (COM-001) ---------------------------------------
 
     @Test

@@ -7,7 +7,8 @@ public enum FleetUnitAuditField {
     MODEL ("model", "Modelo"),
     YEAR ("year", "Año"),
     FAMILY ("family", "Tipo de carreta"),
-    DETAIL ("detail", "Descripción");
+    DETAIL ("detail", "Descripción"),
+    IS_ACTIVE ("isActive", "Unidad");
 
     private final String fieldName;
     private final String label;
