@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 @ApplicationScoped
 public class FleetUnitService {
@@ -170,6 +171,26 @@ public class FleetUnitService {
         return getFleetUnit(kind, id);
     }
 
+    @Transactional
+    public FleetUnitDetailResponse reactivateFleetUnit(FleetUnitKind kind, Integer id) {
+        if (!exists(kind, id)) {
+            throw FleetError.NOT_FOUND.toException();
+        }
+        rejectDisabledWriter();
+        LockedActivation unit = lockThenFindActivation(kind, id);
+        if (unit.active()) {
+            return getFleetUnit(kind, id);
+        }
+
+        Integer actorId = currentUser.requireId();
+        fleetUnitWriteLock.writeTranslatingConflicts(() -> {
+            unit.reactivation().accept(actorId);
+            fleetUnitAuditLogRepository.persist(trailRow(kind, id, FleetUnitAuditChangeType.REACTIVATED,
+                FleetUnitAuditField.IS_ACTIVE, "false", "true", null, actorId));
+        });
+        return getFleetUnit(kind, id);
+    }
+
     private static String requireShapedPlate(String rawPlate) {
         return FleetPlates.normalize(rawPlate)
             .orElseThrow(() -> CommonError.VALIDATION_FAILED.toException(
@@ -276,7 +297,8 @@ public class FleetUnitService {
         }
     }
 
-    private record LockedActivation(boolean active, BiConsumer<String, Integer> deactivation) {}
+    private record LockedActivation(boolean active, BiConsumer<String, Integer> deactivation,
+        Consumer<Integer> reactivation) {}
 
     private LockedActivation lockThenFindActivation(FleetUnitKind kind, Integer id) {
         switch (kind) {
@@ -289,6 +311,12 @@ public class FleetUnitService {
                     tractor.deactivatedAt = DateUtils.nowUtcMicros();
                     tractor.deactivatedBy = actorId;
                     tractor.updatedBy = actorId;
+                }, actorId -> {
+                    tractor.isActive = true;
+                    tractor.deactivationReason = null;
+                    tractor.deactivatedAt = null;
+                    tractor.deactivatedBy = null;
+                    tractor.updatedBy = actorId;
                 });
             }
             case TRAILER -> {
@@ -300,6 +328,12 @@ public class FleetUnitService {
                     trailer.deactivatedAt = DateUtils.nowUtcMicros();
                     trailer.deactivatedBy = actorId;
                     trailer.updatedBy = actorId;
+                }, actorId -> {
+                    trailer.isActive = true;
+                    trailer.deactivationReason = null;
+                    trailer.deactivatedAt = null;
+                    trailer.deactivatedBy = null;
+                    trailer.updatedBy = actorId;
                 });
             }
             case ESCORT -> {
@@ -310,6 +344,12 @@ public class FleetUnitService {
                     escort.deactivationReason = reason;
                     escort.deactivatedAt = DateUtils.nowUtcMicros();
                     escort.deactivatedBy = actorId;
+                    escort.updatedBy = actorId;
+                }, actorId -> {
+                    escort.isActive = true;
+                    escort.deactivationReason = null;
+                    escort.deactivatedAt = null;
+                    escort.deactivatedBy = null;
                     escort.updatedBy = actorId;
                 });
             }

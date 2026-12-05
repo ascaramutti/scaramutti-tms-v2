@@ -453,6 +453,33 @@ class PublishedContractTest {
             + "'application/problem+json'.examples.fleetDeactivationReasonRequired.value.code"));
     }
 
+    @Test
+    void publishedContract_declaresWhoReactivatesAFleetUnit_withoutBody() {
+        JsonPath contract = publishedContract();
+        String path = "paths.'/fleet-units/{kind}/{id}/reactivate'.";
+        String post = path + "post.";
+        assertEquals("reactivateFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+        assertEquals(List.of("kind", "id"), contract.getList(path + "parameters.name"));
+        assertEquals("path|true|#/components/schemas/FleetUnitKind|path|true|integer|int32",
+            String.join("|", List.of("[0].in", "[0].required", "[0].schema.$ref", "[1].in", "[1].required",
+                    "[1].schema.type", "[1].schema.format").stream()
+                .map(field -> contract.getString(path + "parameters" + field)).toList()));
+        assertThat(contract.get(post + "requestBody"), nullValue());
+        assertEquals(Set.of("200", "401", "403", "404", "409"), contract.getMap(post + "responses").keySet());
+        assertEquals("#/components/schemas/FleetUnitDetailResponse",
+            contract.getString(post + "responses.'200'.content.'application/json'.schema.$ref"));
+        assertThat(contract.getString(post + "responses.'200'.headers.'Cache-Control'.description"),
+            containsString("no-store"));
+        assertThat(contract.getString(post + "responses.'200'.headers.Vary.description"),
+            containsString("Authorization"));
+        assertEquals(List.of("#/components/responses/Unauthorized", "#/components/responses/Forbidden",
+                "#/components/responses/NotFound", "#/components/responses/Conflict"),
+            List.of("401", "403", "404", "409").stream()
+                .map(status -> contract.getString(post + "responses.'" + status + "'.$ref")).toList());
+    }
+
     /**
      * Desactivar una cuenta: quién la desactiva, sus respuestas de error con los ejemplos de los tres
      * códigos que estrena, las cabeceras de caché y que responde con el detalle de la cuenta.

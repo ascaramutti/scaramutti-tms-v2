@@ -321,13 +321,37 @@ class FleetUnitServiceTest {
     }
 
     @Test
+    void reactivateFleetUnit_aUnitThatDoesNotExist_isFlt001_beforeRereadingTheWriter() {
+        when(escortVehicleRepository.count("id", 9)).thenReturn(0L);
+
+        ApiException notFound = assertThrows(ApiException.class,
+            () -> fleetUnitService.reactivateFleetUnit(FleetUnitKind.ESCORT, 9));
+
+        assertEquals("FLT-001", notFound.code());
+        verifyNoInteractions(userRepository, fleetUnitWriteLock, tractorRepository, trailerRepository);
+    }
+
+    @Test
+    void reactivateFleetUnit_aWriterNoLongerEnabled_isCom003_beforeTakingTheRow() {
+        when(tractorRepository.count("id", 5)).thenReturn(1L);
+        when(currentUser.requireId()).thenReturn(41);
+        when(userRepository.isEnabledToWrite(41, FleetUnitService.WRITE_ROLES)).thenReturn(false);
+
+        ApiException forbidden = assertThrows(ApiException.class,
+            () -> fleetUnitService.reactivateFleetUnit(FleetUnitKind.TRACTOR, 5));
+
+        assertEquals("COM-003", forbidden.code());
+        verifyNoInteractions(fleetUnitWriteLock);
+    }
+
+    @Test
     void theWriterIsReread_withTheRolesOfEveryWriteOfTheResource() {
         List<Method> writes = Arrays.stream(FleetUnitResource.class.getDeclaredMethods())
             .filter(method -> method.isAnnotationPresent(POST.class) || method.isAnnotationPresent(PUT.class)
                 || method.isAnnotationPresent(PATCH.class) || method.isAnnotationPresent(DELETE.class))
             .toList();
 
-        assertEquals(3, writes.size(), "una escritura nueva entra en esta cuenta");
+        assertEquals(4, writes.size(), "una escritura nueva entra en esta cuenta");
         for (Method write : writes) {
             assertEquals(FleetUnitService.WRITE_ROLES, Set.of(write.getAnnotation(RolesAllowed.class).value()),
                 write.getName());
