@@ -866,8 +866,10 @@ export const getWarehouseWithdrawal = <ThrowOnError extends boolean = false>(opt
  * viaja en el body). Guarda de stock (misma tx): subir la cantidad valida contra el
  * disponible SIN contar este retiro; si excede → 409 WH-001. Bajarla siempre es segura
  * (devuelve stock). La unidad de flota se REEMPLAZA: a lo sumo una, los tres campos null
- * la quitan, mas de una → 400 WH-005. Anulado → 409 WH-008. If-Match obligatorio → 412
- * COM-004.
+ * la quitan, mas de una → 400 WH-005. Quien recibe y la unidad destino tienen que estar
+ * activos solo si cambian: un retiro conserva a quien lo recibio y su unidad aunque despues
+ * se hayan dado de baja; cambiarlos por uno que no existe o esta inactivo → 400 WH-004.
+ * Anulado → 409 WH-008. If-Match obligatorio → 412 COM-004.
  *
  */
 export const updateWarehouseWithdrawal = <ThrowOnError extends boolean = false>(options: Options<UpdateWarehouseWithdrawalData, ThrowOnError>): RequestResult<UpdateWarehouseWithdrawalResponses, UpdateWarehouseWithdrawalErrors, ThrowOnError> => (options.client ?? client).put<UpdateWarehouseWithdrawalResponses, UpdateWarehouseWithdrawalErrors, ThrowOnError>({
