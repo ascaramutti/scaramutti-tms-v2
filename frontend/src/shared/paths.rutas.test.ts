@@ -33,6 +33,7 @@ const RUTAS = [
   '/usuarios',
   '/usuarios/nuevo',
   '/usuarios/:id',
+  '/flota',
   '/almacen',
   '/almacen/entradas/nueva',
   '/almacen/entradas',

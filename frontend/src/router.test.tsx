@@ -1,5 +1,6 @@
 import {
   CLIENTS_BASE,
+  FLEET_BASE,
   LOGIN_PATH,
   OPERATIONS_BASE,
   QUOTATIONS_BASE,
@@ -675,6 +676,43 @@ describe('router - URL viejas y la raíz del dominio', () => {
       await screen.findByRole('heading', { level: 1, name: 'jperez' })
       expect(screen.getByRole('link', { name: /^usuarios$/i })).toHaveAttribute('aria-current', 'page')
       expect(screen.getByRole('link', { name: /^trabajadores$/i })).not.toHaveAttribute('aria-current')
+    })
+  })
+
+  describe('Flota', () => {
+    it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+      '%s entra a la lista de la flota',
+      async (role) => {
+        renderRouteAs(role, FLEET_BASE)
+        expect(await screen.findByRole('heading', { level: 1, name: /^flota$/i })).toBeInTheDocument()
+      },
+    )
+
+    it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)(
+      '%s recibe Sin acceso a Flota al escribir la URL, sin pedir la lista',
+      async (role) => {
+        let pedidos = 0
+        server.use(
+          http.get(`${API}/fleet-units`, () => {
+            pedidos += 1
+            return HttpResponse.json([])
+          }),
+        )
+        renderRouteAs(role, FLEET_BASE)
+        expect(await screen.findByText(/sin acceso a flota/i)).toBeInTheDocument()
+        expect(pedidos).toBe(0)
+      },
+    )
+
+    it('sin sesión la URL de la flota lleva al login', async () => {
+      const router = goTo(null, FLEET_BASE)
+      await waitFor(() => expect(router.state.location.pathname).toBe(LOGIN_PATH))
+    })
+
+    it('en la lista, Flota queda marcado en el menú', async () => {
+      renderRouteAs('finance_manager', FLEET_BASE)
+      await screen.findByRole('heading', { level: 1, name: /^flota$/i })
+      expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
     })
   })
 

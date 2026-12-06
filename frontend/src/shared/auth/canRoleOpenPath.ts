@@ -1,6 +1,7 @@
 import type { UserRole } from '../../api'
 import {
   CLIENTS_BASE,
+  FLEET_BASE,
   OPERATIONS_BASE,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -10,6 +11,7 @@ import {
 import { matchesPathPrefix } from '../layout/pathMatching'
 import {
   CLIENT_EDIT_ROLES,
+  FLEET_MAINTENANCE_ROLES,
   OPERATIONS_ROLES,
   QUOTATION_ROLES,
   SERVICE_PRICE_WRITE_ROLES,
@@ -47,6 +49,7 @@ const POR_RUTA: ReadonlyArray<readonly [string, UserRole[]]> = [
   [CLIENTS_BASE, CLIENT_EDIT_ROLES],
   [WORKERS_BASE, WORKER_MAINTENANCE_ROLES],
   [USERS_BASE, USER_ACCOUNT_ADMIN_ROLES],
+  [FLEET_BASE, FLEET_MAINTENANCE_ROLES],
   [WAREHOUSE_BASE, WAREHOUSE_ROLES],
   [OPERATIONS_BASE, OPERATIONS_ROLES],
 ]

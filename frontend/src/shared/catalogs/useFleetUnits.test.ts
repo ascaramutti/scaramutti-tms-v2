@@ -19,9 +19,12 @@ const TRAILER = fakeFleetUnit({ kind: 'TRAILER', id: 9, plate: 'XY-9876' })
 const ESCORT = fakeFleetUnit({ kind: 'ESCORT', id: 3, plate: 'ES-100' })
 const FLEET = [TRACTOR, TRAILER, ESCORT]
 
-/** Un cliente por caso: el cache no se comparte entre pruebas. */
+/**
+ * Un cliente por caso: el cache no se comparte entre pruebas. Lleva la frescura de la
+ * aplicación, que no es 0: sin ella, un hook que perdiera la suya pasaría por fresco igual.
+ */
 function wrapper() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 30_000 } } })
   return ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children)
 }
@@ -94,19 +97,33 @@ describe('useFleetUnits', () => {
     expect(sink.calls).toHaveLength(2)
   })
 
-  it('dos consumidores del mismo subtipo sí comparten una sola consulta', async () => {
+  it('dos consumidores del mismo subtipo montados a la vez comparten una sola consulta', async () => {
     const sink: ProductsCaptureSink = {}
     server.use(fleetUnitsByKind(FLEET, sink))
     const shared = wrapper()
 
     const first = renderHook(() => useFleetUnits({ kind: 'TRACTOR' }), { wrapper: shared })
-    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
     const second = renderHook(() => useFleetUnits({ kind: 'TRACTOR' }), { wrapper: shared })
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
     await waitFor(() => expect(second.result.current.isSuccess).toBe(true))
 
     // La otra dirección de la guarda: parametrizar la key no puede degenerar en
-    // una entrada por montaje, o la flota se pediría de nuevo en cada apertura.
+    // una entrada por montaje, o dos campos del mismo formulario pedirían dos veces.
     expect(sink.calls).toHaveLength(1)
     expect(second.result.current.data).toEqual([TRACTOR])
+  })
+
+  it('volver a montar el campo vuelve a pedir la flota', async () => {
+    const sink: ProductsCaptureSink = {}
+    server.use(fleetUnitsByKind(FLEET, sink))
+    const shared = wrapper()
+
+    const first = renderHook(() => useFleetUnits(), { wrapper: shared })
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true))
+    first.unmount()
+
+    renderHook(() => useFleetUnits(), { wrapper: shared })
+    // Quien asigna tiene que ver la baja que otro navegador acaba de dar.
+    await waitFor(() => expect(sink.calls).toHaveLength(2))
   })
 })

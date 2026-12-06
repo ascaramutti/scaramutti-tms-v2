@@ -40,6 +40,8 @@ export const WORKERS_BASE = '/trabajadores'
 
 export const USERS_BASE = '/usuarios'
 
+export const FLEET_BASE = '/flota'
+
 /** Módulo Almacén. */
 export const WAREHOUSE_BASE = '/almacen'
 

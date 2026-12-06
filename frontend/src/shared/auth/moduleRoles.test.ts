@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FLEET_MAINTENANCE_ROLES,
   OPERATIONS_ROLES,
   SERVICE_OPERATE_ROLES,
   QUOTATION_ROLES,
@@ -144,5 +145,22 @@ describe('USER_ACCOUNT_ADMIN_ROLES', () => {
 
   it('no es la lista del padrón, aunque hoy coincidan', () => {
     expect(USER_ACCOUNT_ADMIN_ROLES).not.toBe(WORKER_MAINTENANCE_ROLES)
+  })
+})
+
+describe('FLEET_MAINTENANCE_ROLES', () => {
+  // Escritos a mano: la API deja leer la flota a más cargos, pero la pantalla es de estos cuatro.
+  it('son los cuatro que mantienen la flota', () => {
+    expect([...FLEET_MAINTENANCE_ROLES].sort()).toEqual([
+      'admin',
+      'finance_manager',
+      'general_manager',
+      'operations_manager',
+    ])
+  })
+
+  it('no comparte el arreglo con el padrón ni con usuarios, aunque hoy coincidan', () => {
+    expect(FLEET_MAINTENANCE_ROLES).not.toBe(WORKER_MAINTENANCE_ROLES)
+    expect(FLEET_MAINTENANCE_ROLES).not.toBe(USER_ACCOUNT_ADMIN_ROLES)
   })
 })

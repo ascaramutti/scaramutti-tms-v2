@@ -133,3 +133,26 @@ export function fleetUnitsByKind(content: FleetUnitResponse[], sink?: ProductsCa
     return HttpResponse.json(kind ? content.filter((unit) => unit.kind === kind) : content)
   })
 }
+
+/**
+ * Filtra por `kind` e `isActive` como el backend (ausentes, no filtran) e ignora `q` a
+ * propósito: así una pantalla que filtrara por su cuenta se vería en lo que muestra.
+ */
+export function fleetUnitsByFilter(content: FleetUnitResponse[], sink?: ProductsCaptureSink) {
+  if (sink) sink.calls = []
+  return http.get(`${API}/fleet-units`, ({ request }) => {
+    const params = new URL(request.url).searchParams
+    if (sink) {
+      sink.params = params
+      sink.calls = [...(sink.calls ?? []), params]
+    }
+    const kind = params.get('kind')
+    const isActive = params.get('isActive')
+    return HttpResponse.json(
+      content.filter(
+        (unit) => (kind === null || unit.kind === kind) && (isActive === null || String(unit.isActive) === isActive),
+      ),
+    )
+  })
+}
+
