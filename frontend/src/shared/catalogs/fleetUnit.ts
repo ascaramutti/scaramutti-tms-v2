@@ -1,7 +1,7 @@
 import type { FleetUnitKind, FleetUnitResponse } from '../../api'
 
 /** Etiqueta en español de cada subtipo de unidad, para no mostrar el enum crudo. */
-const KIND_LABEL: Record<FleetUnitKind, string> = {
+export const FLEET_UNIT_KIND_LABEL: Record<FleetUnitKind, string> = {
   TRACTOR: 'Tracto',
   TRAILER: 'Carreta',
   ESCORT: 'Escolta',
@@ -9,7 +9,7 @@ const KIND_LABEL: Record<FleetUnitKind, string> = {
 
 /** "Tracto ABC-123": el subtipo primero, así el retiro dice a qué se cargó. */
 export function fleetUnitLabel(fleetUnit: Pick<FleetUnitResponse, 'kind' | 'plate'>): string {
-  return `${KIND_LABEL[fleetUnit.kind]} ${fleetUnit.plate}`
+  return `${FLEET_UNIT_KIND_LABEL[fleetUnit.kind]} ${fleetUnit.plate}`
 }
 
 /**

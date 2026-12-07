@@ -1,6 +1,7 @@
 import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
+  FLEET_BASE,
   LOGIN_PATH,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -13,6 +14,7 @@ import { ProtectedRoute } from './shared/auth/ProtectedRoute'
 import { RequireNumericId } from './shared/auth/RequireNumericId'
 import {
   CLIENT_EDIT_ROLES,
+  FLEET_MAINTENANCE_ROLES,
   OPERATIONS_ROLES,
   QUOTATION_ROLES,
   SERVICE_PRICE_WRITE_ROLES,
@@ -37,6 +39,7 @@ import { WorkerEditPage } from './features/workers/pages/WorkerEditPage'
 import { UsersListPage } from './features/users/pages/UsersListPage'
 import { UserAccountDetailPage } from './features/users/pages/UserAccountDetailPage'
 import { UserCreatePage } from './features/users/pages/UserCreatePage'
+import { FleetListPage } from './features/fleet/pages/FleetListPage'
 import { CotizacionWizardPage } from './features/quotations/pages/CotizacionWizardPage'
 import { StockListPage } from './features/warehouse/pages/StockListPage'
 import { ProductDetailPage } from './features/warehouse/pages/ProductDetailPage'
@@ -213,6 +216,14 @@ export const routes: RouteObject[] = [
               <UserAccountDetailPage />
             </ProtectedRoute>
           </RequireNumericId>
+        ),
+      },
+      {
+        path: FLEET_BASE,
+        element: (
+          <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+            <FleetListPage />
+          </ProtectedRoute>
         ),
       },
       // Módulo Almacén, con su propia raíz. Hasta la mudanza de 2026-09 colgaba

@@ -11,11 +11,11 @@ export type BadgeVariant =
   | 'transition'
 
 /**
- * `bordered` solo existe para la informativa, y el tipo lo obliga: es el marcador "interno"
- * de las observaciones que no ve el cliente, en cuatro lugares, y es el único filete de
- * pastilla del árbol. Sin esta unión, `bordered` en una pastilla roja le pondría un borde
- * azul, y una prop que se puede pedir para todas las variantes obliga a inventarle un color
- * de borde a cada una: siete reglas de CSS publicadas para cero usos.
+ * `bordered` solo existe para la informativa, y el tipo lo obliga: es el filete de los
+ * marcadores azules, como el "interno" de las observaciones que no ve el cliente. Sin esta
+ * unión, `bordered` en una pastilla roja le pondría un borde azul, y una prop que se puede
+ * pedir para todas las variantes obliga a inventarle un color de borde a cada una: siete
+ * reglas de CSS publicadas para cero usos.
  */
 type BadgeProps = { children: ReactNode } & (
   | { variant: 'info'; bordered?: boolean }
@@ -39,7 +39,7 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
 }
 
 /**
- * El filete del marcador "interno". Nació con un azul de la paleta escrito a mano, un paso
+ * El filete de los marcadores azules. Nació con un azul de la paleta escrito a mano, un paso
  * más claro que este token, porque ese tono no tenía ninguno; el barrido de colores sueltos
  * lo unió al borde de la caja informativa, que cumple el mismo rol (un filete azul sobre
  * relleno azul suave). Ruling del dueño 2026-09-03. El tono no se nombra acá a propósito:

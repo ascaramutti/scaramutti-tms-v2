@@ -1,6 +1,7 @@
 import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
+  FLEET_BASE,
   OPERATIONS_BASE,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -29,6 +30,7 @@ import { SidebarFooter } from './SidebarFooter'
 import { useAuth } from '../auth/AuthContext'
 import {
   CLIENT_EDIT_ROLES,
+  FLEET_MAINTENANCE_ROLES,
   OPERATIONS_ROLES,
   QUOTATION_ROLES,
   SERVICES_REPORT_ROLES,
@@ -168,6 +170,12 @@ const MENU: MenuGroup[] = [
         label: 'Usuarios',
         to: USERS_BASE,
         allowedRoles: USER_ACCOUNT_ADMIN_ROLES,
+      },
+      {
+        icon: Truck,
+        label: 'Flota',
+        to: FLEET_BASE,
+        allowedRoles: FLEET_MAINTENANCE_ROLES,
       },
     ],
   },

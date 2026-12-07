@@ -3,6 +3,7 @@ import { canRoleOpenPath } from './canRoleOpenPath'
 import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
+  FLEET_BASE,
   OPERATIONS_BASE,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -179,4 +180,34 @@ describe('canRoleOpenPath', () => {
     expect(canRoleOpenPath(`${USERS_BASE}X`, 'sales')).toBe(true)
   })
 
+  /**
+   * La flota y todo lo que cuelga de ella. Las negativas detectan que falte la fila (sin ella la
+   * función deja pasar); las positivas, que alguien la vacíe.
+   */
+  it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+    '%s abre la flota y lo que cuelga de ella',
+    (role) => {
+      expect(canRoleOpenPath(FLEET_BASE, role)).toBe(true)
+      expect(canRoleOpenPath(`${FLEET_BASE}/tractos/7`, role)).toBe(true)
+      expect(canRoleOpenPath(`${FLEET_BASE}/nueva`, role)).toBe(true)
+      expect(canRoleOpenPath(`${FLEET_BASE}/carretas/7/editar`, role)).toBe(true)
+    },
+  )
+
+  it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)('%s no abre la flota', (role) => {
+    expect(canRoleOpenPath(FLEET_BASE, role)).toBe(false)
+  })
+
+  it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)(
+    '%s no abre nada debajo de la flota',
+    (role) => {
+      for (const ruta of ['tractos/7', 'escoltas/7', 'nueva', 'carretas/7/editar']) {
+        expect(canRoleOpenPath(`${FLEET_BASE}/${ruta}`, role)).toBe(false)
+      }
+    },
+  )
+
+  it('no confunde con la flota una ruta que solo comparte el comienzo', () => {
+    expect(canRoleOpenPath(`${FLEET_BASE}X`, 'sales')).toBe(true)
+  })
 })

@@ -1,0 +1,13 @@
+import type { FleetUnitKind } from '../../api'
+
+export type FleetUnitListParams = {
+  kind?: FleetUnitKind
+  isActive?: boolean
+  q?: string
+}
+
+export const fleetKeys = {
+  all: ['fleet'] as const,
+  lists: () => [...fleetKeys.all, 'list'] as const,
+  list: (params: FleetUnitListParams) => [...fleetKeys.lists(), params] as const,
+}
