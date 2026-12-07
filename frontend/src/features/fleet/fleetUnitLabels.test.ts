@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TrailerFamily } from '../../api'
 import { FLEET_UNIT_KIND_LABEL } from '../../shared/catalogs/fleetUnit'
-import { TRAILER_FAMILY_LABEL, fleetUnitDescription } from './fleetUnitLabels'
+import { TRAILER_FAMILY_LABEL, fleetUnitDescription, fleetUnitSubtitle } from './fleetUnitLabels'
 
 // Escritos a mano: si el contrato suma un tipo de carreta, este test lo tiene que nombrar.
 const FAMILIES: TrailerFamily[] = [
@@ -86,5 +86,23 @@ describe('fleetUnitDescription', () => {
 
   it.each(['TRACTOR', 'TRAILER', 'ESCORT'] as const)('sin nada que mostrar, %s no tiene descripción', (kind) => {
     expect(fleetUnitDescription({ ...SIN_NADA, kind })).toBeNull()
+  })
+})
+
+describe('fleetUnitSubtitle', () => {
+  it.each(['TRACTOR', 'ESCORT'] as const)('en %s junta marca y modelo y año, sin la descripción', (kind) => {
+    expect(fleetUnitSubtitle({ ...SIN_NADA, kind, brand: 'Volvo', model: 'FH', year: 2019, detail: 'brazo grúa' })).toBe(
+      'Volvo FH · 2019',
+    )
+  })
+
+  it('en una carreta junta tipo de carreta y marca, sin la descripción', () => {
+    expect(
+      fleetUnitSubtitle({ ...SIN_NADA, kind: 'TRAILER', trailerFamily: 'CAMACUNA', detail: 'c/ motor 45', brand: 'Randon' }),
+    ).toBe('Camacuna · Randon')
+  })
+
+  it.each(['TRACTOR', 'TRAILER', 'ESCORT'] as const)('%s con solo descripción no tiene línea', (kind) => {
+    expect(fleetUnitSubtitle({ ...SIN_NADA, kind, detail: 'brazo grúa' })).toBeNull()
   })
 })

@@ -1,8 +1,10 @@
+import { useNavigate } from 'react-router-dom'
 import type { FleetUnitResponse } from '../../../api'
-import { FLEET_UNIT_KIND_LABEL, fleetUnitKey } from '../../../shared/catalogs/fleetUnit'
+import { FLEET_UNIT_KIND_LABEL, fleetUnitKey, fleetUnitLabel } from '../../../shared/catalogs/fleetUnit'
+import { fleetUnitDetailPath } from '../../../shared/paths'
 import { Badge } from '../../../shared/ui/Badge'
 import { DataTable, type Column } from '../../../shared/ui/DataTable'
-import { fleetUnitDescription } from '../fleetUnitLabels'
+import { FLEET_NO_VALUE, fleetUnitDescription } from '../fleetUnitLabels'
 import { FleetUnitStatusBadge } from './FleetUnitStatusBadge'
 
 interface FleetUnitsTableProps {
@@ -15,8 +17,6 @@ interface FleetUnitsTableProps {
   errorMessage: string
   onRetry?: () => void
 }
-
-const NO_DESCRIPTION = '\u2014'
 
 const COLUMNS: Column<FleetUnitResponse>[] = [
   {
@@ -45,7 +45,7 @@ const COLUMNS: Column<FleetUnitResponse>[] = [
     header: 'Descripción',
     // Con ancho cero la columna toma lo que sobra y el texto se corta; entero sigue en la celda.
     className: 'w-full max-w-0',
-    render: (unit) => <span className="block truncate">{fleetUnitDescription(unit) ?? NO_DESCRIPTION}</span>,
+    render: (unit) => <span className="block truncate">{fleetUnitDescription(unit) ?? FLEET_NO_VALUE}</span>,
   },
   {
     key: 'status',
@@ -54,6 +54,16 @@ const COLUMNS: Column<FleetUnitResponse>[] = [
     render: (unit) => <FleetUnitStatusBadge isActive={unit.isActive} />,
   },
 ]
+
+// La fila entera es el botón y su nombre tapa las celdas: tiene que decir todo lo que ellas dicen.
+function rowLabel(unit: FleetUnitResponse): string {
+  return [
+    `Ver la ficha de ${fleetUnitLabel(unit)}`,
+    ...(unit.hasOfficialPlate ? [] : ['sin placa oficial']),
+    fleetUnitDescription(unit) ?? 'sin descripción',
+    unit.isActive ? 'activa' : 'de baja',
+  ].join(', ')
+}
 
 export function FleetUnitsTable({
   units,
@@ -65,6 +75,7 @@ export function FleetUnitsTable({
   errorMessage,
   onRetry,
 }: FleetUnitsTableProps) {
+  const navigate = useNavigate()
   return (
     <DataTable
       columns={COLUMNS}
@@ -87,6 +98,8 @@ export function FleetUnitsTable({
         isSearch ? 'Revisa la escritura, prueba con menos palabras o cambia el filtro.' : undefined
       }
       caption="Unidades de la flota"
+      onRowClick={(unit) => navigate(fleetUnitDetailPath(unit.kind, unit.id))}
+      rowLabel={rowLabel}
     />
   )
 }

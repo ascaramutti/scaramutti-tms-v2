@@ -1,3 +1,5 @@
+import type { FleetUnitKind } from '../api'
+
 /**
  * Las rutas de la SPA, en un solo lugar.
  *
@@ -75,4 +77,20 @@ export function userAccountDetailPath(id: number | string): string {
 
 export function userAccountCreatePath(): string {
   return `${USERS_BASE}/nuevo`
+}
+
+const FLEET_UNIT_KIND_SEGMENTS: Record<FleetUnitKind, string> = {
+  TRACTOR: 'tractos',
+  TRAILER: 'carretas',
+  ESCORT: 'escoltas',
+}
+
+export function fleetUnitDetailPath(kind: FleetUnitKind, id: number | string): string {
+  return `${FLEET_BASE}/${FLEET_UNIT_KIND_SEGMENTS[kind]}/${id}`
+}
+
+export function fleetUnitKindFromSegment(segment: string | undefined): FleetUnitKind | undefined {
+  return (Object.keys(FLEET_UNIT_KIND_SEGMENTS) as FleetUnitKind[]).find(
+    (kind) => FLEET_UNIT_KIND_SEGMENTS[kind] === segment,
+  )
 }

@@ -10,6 +10,8 @@ export const TRAILER_FAMILY_LABEL: Record<TrailerFamily, string> = {
   MODULAR: 'Modular',
 }
 
+export const FLEET_NO_VALUE = '\u2014'
+
 const SEPARATOR = ' · '
 
 function filledParts(...parts: (string | number | null | undefined)[]): string[] {
@@ -25,4 +27,9 @@ export function fleetUnitDescription(unit: DescribedFleetUnit): string | null {
       ? filledParts(unit.trailerFamily ? TRAILER_FAMILY_LABEL[unit.trailerFamily] : null, unit.detail, unit.brand)
       : filledParts(filledParts(unit.brand, unit.model).join(' '), unit.year, unit.detail)
   return parts.length > 0 ? parts.join(SEPARATOR) : null
+}
+
+/** La línea bajo el título de la ficha: la descripción no entra, ya tiene su renglón en los datos. */
+export function fleetUnitSubtitle(unit: DescribedFleetUnit): string | null {
+  return fleetUnitDescription({ ...unit, detail: null })
 }
