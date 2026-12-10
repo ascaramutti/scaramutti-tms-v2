@@ -89,6 +89,10 @@ export function fleetUnitDetailPath(kind: FleetUnitKind, id: number | string): s
   return `${FLEET_BASE}/${FLEET_UNIT_KIND_SEGMENTS[kind]}/${id}`
 }
 
+export function fleetUnitCreatePath(): string {
+  return `${FLEET_BASE}/nueva`
+}
+
 export function fleetUnitKindFromSegment(segment: string | undefined): FleetUnitKind | undefined {
   return (Object.keys(FLEET_UNIT_KIND_SEGMENTS) as FleetUnitKind[]).find(
     (kind) => FLEET_UNIT_KIND_SEGMENTS[kind] === segment,

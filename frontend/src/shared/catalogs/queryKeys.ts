@@ -17,6 +17,6 @@ type FleetUnitsParams = NonNullable<ListFleetUnitsData['query']>
  */
 export const sharedCatalogKeys = {
   all: ['shared-catalogs'] as const,
-  fleetUnits: (params: FleetUnitsParams) =>
-    [...sharedCatalogKeys.all, 'fleet-units', params] as const,
+  fleetUnitLists: () => [...sharedCatalogKeys.all, 'fleet-units'] as const,
+  fleetUnits: (params: FleetUnitsParams) => [...sharedCatalogKeys.fleetUnitLists(), params] as const,
 }

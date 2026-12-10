@@ -14,12 +14,14 @@ function TestForm({
   error,
   helperText,
   disabled,
+  required,
 }: {
   options: SelectOption[]
   onValue: (value: Values['campo']) => void
   error?: string
   helperText?: string
   disabled?: boolean
+  required?: boolean
 }) {
   const { control, handleSubmit, setError } = useForm<Values>({ defaultValues: { campo: null } })
   onValue(useWatch({ control, name: 'campo' }))
@@ -35,6 +37,7 @@ function TestForm({
         error={error}
         helperText={helperText}
         disabled={disabled}
+        required={required}
       />
       <button type="button" onClick={() => setError('campo', { message: 'mal' }, { shouldFocus: true })}>
         Marcar
@@ -118,5 +121,19 @@ describe('SelectField', () => {
 
     await user.click(screen.getByRole('button', { name: 'Marcar' }))
     await waitFor(() => expect(screen.getByLabelText('Campo')).toHaveFocus())
+  })
+
+  it('obligatorio: lo anuncia y lo marca con un asterisco que no entra en el nombre', () => {
+    render(<TestForm options={[{ value: 1, label: 'Uno' }]} onValue={() => {}} required />)
+    expect(screen.getByRole('combobox', { name: 'Campo' })).toHaveAttribute('aria-required', 'true')
+    const asterisco = screen.getByText('*', { exact: false, selector: 'label span' })
+    expect(asterisco).toHaveAttribute('aria-hidden', 'true')
+    expect(asterisco.textContent).toBe(' *')
+  })
+
+  it('sin la marca de obligatorio, ni aria-required ni asterisco', () => {
+    render(<TestForm options={[{ value: 1, label: 'Uno' }]} onValue={() => {}} />)
+    expect(screen.getByRole('combobox', { name: 'Campo' })).not.toHaveAttribute('aria-required')
+    expect(document.querySelector('label')?.textContent).toBe('Campo')
   })
 })

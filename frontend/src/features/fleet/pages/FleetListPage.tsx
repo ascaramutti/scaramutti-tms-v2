@@ -1,6 +1,11 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue'
+import { fleetUnitCreatePath } from '../../../shared/paths'
+import { buttonClasses } from '../../../shared/ui/buttonClasses'
 import { PageHeader } from '../../../shared/ui/PageHeader'
+import { cn } from '../../../shared/utils/cn'
 import { getApiErrorMessage, isForbiddenError } from '../../../shared/utils/getApiErrorMessage'
 import { FleetFilterBar } from '../components/FleetFilterBar'
 import { FleetUnitsTable } from '../components/FleetUnitsTable'
@@ -59,7 +64,16 @@ export function FleetListPage() {
 
   return (
     <div className="mx-auto max-w-[1024px] space-y-6 px-6 py-8">
-      <PageHeader title="Flota" divider />
+      <PageHeader
+        title="Flota"
+        divider
+        action={
+          <Link to={fleetUnitCreatePath()} className={cn(buttonClasses({ variant: 'primary' }), 'gap-1.5')}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Nueva unidad
+          </Link>
+        }
+      />
 
       <FleetFilterBar
         query={query}

@@ -1,5 +1,5 @@
-import { http, HttpResponse } from 'msw'
-import type { FleetUnitDetailResponse, FleetUnitKind, UserRef } from '../../../api'
+import { delay, http, HttpResponse } from 'msw'
+import type { FleetUnitCreateRequest, FleetUnitDetailResponse, FleetUnitKind, UserRef } from '../../../api'
 
 const API = 'http://localhost:8080/api/v1'
 
@@ -108,4 +108,53 @@ export function fleetUnitDetailProblem(status: number, detail: string, sink?: Fl
 
 export function fleetUnitDetailError(status = 500, sink?: FleetUnitDetailSink) {
   return contando(sink, () => HttpResponse.json({ status }, { status }))
+}
+
+export type FleetUnitCreateSink = { bodies?: FleetUnitCreateRequest[] }
+
+/** El alta responde la unidad dada (o una que repite lo enviado) y guarda cada cuerpo. */
+export function createFleetUnitCapture(sink: FleetUnitCreateSink, response?: FleetUnitDetailResponse, ms = 0) {
+  sink.bodies = []
+  return http.post(`${API}/fleet-units`, async ({ request }) => {
+    const body = (await request.json()) as FleetUnitCreateRequest
+    sink.bodies = [...(sink.bodies ?? []), body]
+    if (ms) await delay(ms)
+    return HttpResponse.json(
+      response ??
+        fakeFleetUnitDetail({
+          kind: body.kind,
+          id: 77,
+          plate: 'ZT5555',
+          brand: body.brand ?? null,
+          model: body.model ?? null,
+          year: body.year ?? null,
+          detail: body.detail ?? null,
+          trailerFamily: body.trailerFamily ?? null,
+          updatedBy: null,
+        }),
+      { status: 201 },
+    )
+  })
+}
+
+/** Un error del alta, con el detail que mandaría el servidor y, si viene, su lista de campos. */
+export function createFleetUnitProblem(
+  code: string,
+  status: number,
+  detail: string,
+  sink?: FleetUnitCreateSink,
+  errors?: { field: string; message: string }[],
+) {
+  if (sink) sink.bodies = []
+  return http.post(`${API}/fleet-units`, async ({ request }) => {
+    if (sink) sink.bodies = [...(sink.bodies ?? []), (await request.json()) as FleetUnitCreateRequest]
+    return HttpResponse.json(
+      { type: `urn:tms:error:${code.toLowerCase()}`, title: 'Error', status, code, detail, traceId: 'test', ...(errors && { errors }) },
+      { status, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+  })
+}
+
+export function createFleetUnitNetworkError() {
+  return http.post(`${API}/fleet-units`, () => HttpResponse.error())
 }

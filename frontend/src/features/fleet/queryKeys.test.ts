@@ -38,4 +38,15 @@ describe('fleetKeys', () => {
   it('la lista no comparte rama con los combos', () => {
     expect(fleetKeys.all[0]).not.toBe(sharedCatalogKeys.all[0])
   })
+
+  it('el alta tiene su clave de mutación bajo la raíz de la flota', () => {
+    expect(fleetKeys.create()).toEqual(['fleet', 'create'])
+  })
+
+  it('cada combo de unidades cuelga de la rama que el alta invalida', () => {
+    expect(sharedCatalogKeys.fleetUnitLists()).toEqual(['shared-catalogs', 'fleet-units'])
+    expect(sharedCatalogKeys.fleetUnits({ kind: 'TRAILER', isActive: true }).slice(0, 2)).toEqual(
+      sharedCatalogKeys.fleetUnitLists(),
+    )
+  })
 })

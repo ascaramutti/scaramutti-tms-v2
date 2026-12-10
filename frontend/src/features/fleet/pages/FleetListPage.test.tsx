@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { delay, http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { FleetListPage, SEARCH_DEBOUNCE_MS } from './FleetListPage'
-import { FLEET_BASE, fleetUnitDetailPath } from '../../../shared/paths'
+import { FLEET_BASE, fleetUnitCreatePath, fleetUnitDetailPath } from '../../../shared/paths'
 import { server } from '../../../test/mocks/server'
 import { fakeFleetUnit, fleetUnitsByFilter } from '../../../test/mocks/handlers/shared-catalogs'
 import type { ProductsCaptureSink } from '../../../test/mocks/handlers/warehouse'
@@ -76,6 +76,7 @@ function renderPage(queryClient = newQueryClient()) {
       { path: FLEET_BASE, element: <FleetListPage /> },
       { path: '/otra', element: <Link to={FLEET_BASE}>Volver</Link> },
       { path: `${FLEET_BASE}/:tipo/:id`, element: <p>Ficha de la unidad</p> },
+      { path: fleetUnitCreatePath(), element: <p>Alta de una unidad</p> },
     ],
     { initialEntries: [FLEET_BASE] },
   )
@@ -319,12 +320,22 @@ describe('FleetListPage', () => {
       expect(screen.queryByText(/revisa la escritura/i)).not.toBeInTheDocument()
     })
 
-    it('no ofrece escribir: ni enlaces ni más botones que las filas', async () => {
+    it('ofrece crear una unidad y nada más: un solo enlace, al alta, y ningún botón aparte de las filas', async () => {
       flota([TRACTO, CAMACUNA])
       renderPage()
       await esperarFilas(2)
-      expect(screen.queryAllByRole('link')).toEqual([])
+      expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: 'Nueva unidad' })])
+      expect(screen.getByRole('link', { name: 'Nueva unidad' })).toHaveAttribute('href', fleetUnitCreatePath())
       expect(screen.queryAllByRole('button')).toEqual(filas())
+    })
+
+    it('"Nueva unidad" lleva al alta', async () => {
+      const user = userEvent.setup()
+      flota([TRACTO])
+      const { router } = renderPage()
+      await esperarFilas(1)
+      await user.click(screen.getByRole('link', { name: 'Nueva unidad' }))
+      expect(router.state.location.pathname).toBe(fleetUnitCreatePath())
     })
   })
 
