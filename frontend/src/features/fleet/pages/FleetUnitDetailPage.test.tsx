@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Truck } from 'lucide-react'
+import { Pencil, Truck } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { delay, http, HttpResponse, type HttpHandler } from 'msw'
 import { axe } from 'vitest-axe'
 import { FleetUnitDetailPage } from './FleetUnitDetailPage'
-import { FLEET_BASE, OPERATIONS_BASE, fleetUnitDetailPath } from '../../../shared/paths'
+import { FLEET_BASE, OPERATIONS_BASE, fleetUnitDetailPath, fleetUnitEditPath } from '../../../shared/paths'
 import { AuthProvider } from '../../../shared/auth/AuthContext'
 import { currentUserQueryKey } from '../../../shared/auth/queryKeys'
 import { landingPathFor } from '../../../shared/auth/roleLanding'
@@ -30,8 +30,10 @@ import type { FleetUnitDetailResponse, FleetUnitKind, SessionUser, UserRole } fr
 import { BackLink } from '../../../shared/ui/BackLink'
 import { Badge } from '../../../shared/ui/Badge'
 import { Button } from '../../../shared/ui/Button'
+import { buttonClasses } from '../../../shared/ui/buttonClasses'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { Spinner } from '../../../shared/ui/Spinner'
+import { cn } from '../../../shared/utils/cn'
 import { DetailCard, Field } from '../../operations/components/detail/DetailCard'
 import { ServiceStatusBadge } from '../../operations/components/ServiceStatusBadge'
 import { FleetUnitStatusBadge } from '../components/FleetUnitStatusBadge'
@@ -117,6 +119,10 @@ function filaDelTitulo(isActive: boolean, hasOfficialPlate: boolean) {
         </Badge>
       )}
       <FleetUnitStatusBadge isActive={isActive} />
+      <Link to="/x" className={cn(buttonClasses({ variant: 'secondary' }), 'ml-auto')}>
+        <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+        Editar
+      </Link>
     </div>
   )
 }
@@ -159,6 +165,7 @@ function renderPage({
     [
       { path: `${FLEET_BASE}/:tipo/:id`, element: <FleetUnitDetailPage /> },
       { path: FLEET_BASE, element: <p>Pantalla de la lista</p> },
+      { path: `${FLEET_BASE}/:tipo/:id/editar`, element: <p>Pantalla de la edición</p> },
       { path: `${OPERATIONS_BASE}/servicios/:id`, element: <p>Ficha del viaje</p> },
       { path: '/otra', element: <Link to={fleetUnitDetailPath(kind, id)}>Volver a la ficha</Link> },
       { path: '*', element: <p>Otra pantalla</p> },
@@ -301,19 +308,20 @@ describe('FleetUnitDetailPage', () => {
       expect(cabecera().className).toBe('border-b border-border pb-5')
     })
 
-    it('sin placa oficial: la insignia y la frase, sin mencionar Editar', async () => {
+    it('sin placa oficial: la insignia y la frase que manda a Editar', async () => {
       await abrir(fakeFleetUnitDetail({ ...CARRETA, plate: 'ZQAAAA', hasOfficialPlate: false }))
       expect(titulo()).toHaveTextContent(/^Carreta ZQAAAA$/)
       // El mismo tono y el mismo borde que en la lista.
       expect(within(cabecera()).getByText('Sin placa oficial')).toHaveClass('bg-accent-soft-strong', 'border-accent-border')
-      expect(within(cabecera()).getByText('Esta unidad no tiene placa oficial.')).toBeInTheDocument()
-      expect(screen.queryByText(/editar/i)).not.toBeInTheDocument()
+      expect(
+        within(cabecera()).getByText('Esta unidad no tiene placa oficial. Cuando llegue, cárgala desde Editar.'),
+      ).toBeInTheDocument()
     })
 
     it('Sin placa oficial va antes del estado, como en la lista', async () => {
       await abrir(fakeFleetUnitDetail({ plate: 'ZQAAAA', hasOfficialPlate: false }))
       const insignias = Array.from((titulo().parentElement as HTMLElement).children)
-        .slice(1)
+        .slice(1, -1)
         .map((insignia) => insignia.textContent)
       expect(insignias).toEqual(['Sin placa oficial', 'Activa'])
     })
@@ -442,16 +450,31 @@ describe('FleetUnitDetailPage', () => {
     })
 
     it.each(CARGOS.flatMap((role) => VARIANTES.map((v) => [role, ...v] as const)))(
-      'no ofrece escribir: ningún botón ni enlace (%s, %s, activa: %s, con placa oficial: %s, con viajes: %s, datos: %s)',
+      'los cuatro ven Editar, también en una de baja; fuera de él, no ofrece escribir: ningún botón ni enlace más (%s, %s, activa: %s, con placa oficial: %s, con viajes: %s, datos: %s)',
       async (role, kind, isActive, hasOfficialPlate, conViajes, registro) => {
-        await abrir(variante(kind, isActive, hasOfficialPlate, conViajes, registro), { role })
+        const unidad = variante(kind, isActive, hasOfficialPlate, conViajes, registro)
+        await abrir(unidad, { role })
         expect(screen.queryAllByRole('button')).toEqual([])
-        // En la casa "Editar" es un enlace: una escritura no tiene por qué ser un botón.
         const viajesConEnlace =
           !conViajes || kind === 'ESCORT' || role === 'finance_manager' ? [] : VIAJES.map((viaje) => viaje.code)
-        expect(screen.getAllByRole('link').map((enlace) => enlace.textContent)).toEqual(['Volver a Flota', ...viajesConEnlace])
+        expect(screen.getAllByRole('link').map((enlace) => enlace.textContent)).toEqual([
+          'Volver a Flota',
+          'Editar',
+          ...viajesConEnlace,
+        ])
+        expect(within(cabecera()).getByRole('link', { name: 'Editar' })).toHaveAttribute(
+          'href',
+          fleetUnitEditPath(kind, unidad.id),
+        )
       },
     )
+
+    it('Editar abre la edición de esa unidad', async () => {
+      const { router } = await abrir(CARRETA)
+      await userEvent.click(screen.getByRole('link', { name: 'Editar' }))
+      expect(await screen.findByText('Pantalla de la edición')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(fleetUnitEditPath('TRAILER', CARRETA.id))
+    })
 
     it('vuelve a la lista', async () => {
       await abrir(fakeFleetUnitDetail())
@@ -704,7 +727,7 @@ describe('FleetUnitDetailPage', () => {
     })
 
     it.each(VARIANTES)(
-      `las insignias van al lado del título, con el tono de la lista ${NOMBRE}`,
+      `las insignias van al lado del título, con el tono de la lista, y Editar al final de la fila ${NOMBRE}`,
       async (kind, isActive, hasOfficialPlate, conViajes, registro) => {
         await abrir(variante(kind, isActive, hasOfficialPlate, conViajes, registro))
         expect(estructura(titulo().parentElement as HTMLElement)).toEqual(

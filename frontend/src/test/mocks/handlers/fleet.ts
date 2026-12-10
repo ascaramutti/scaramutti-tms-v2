@@ -1,5 +1,11 @@
 import { delay, http, HttpResponse } from 'msw'
-import type { FleetUnitCreateRequest, FleetUnitDetailResponse, FleetUnitKind, UserRef } from '../../../api'
+import type {
+  FleetUnitCreateRequest,
+  FleetUnitDetailResponse,
+  FleetUnitKind,
+  FleetUnitUpdateRequest,
+  UserRef,
+} from '../../../api'
 
 const API = 'http://localhost:8080/api/v1'
 
@@ -157,4 +163,53 @@ export function createFleetUnitProblem(
 
 export function createFleetUnitNetworkError() {
   return http.post(`${API}/fleet-units`, () => HttpResponse.error())
+}
+
+export type FleetUnitUpdateSink = { calls?: { kind: string; id: string; body: FleetUnitUpdateRequest }[] }
+
+/** La edición responde la unidad dada (o la del tipo de la URL con lo enviado) y guarda cada pedido. */
+export function updateFleetUnitCapture(sink: FleetUnitUpdateSink, response?: FleetUnitDetailResponse, ms = 0) {
+  sink.calls = []
+  return http.put(`${API}/fleet-units/:kind/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as FleetUnitUpdateRequest
+    sink.calls = [...(sink.calls ?? []), { kind: String(params.kind), id: String(params.id), body }]
+    if (ms) await delay(ms)
+    return HttpResponse.json(
+      response ??
+        fakeFleetUnitDetail({
+          ...fakeFleetUnitDetailOfKind(params.kind as FleetUnitKind),
+          id: Number(params.id),
+          plate: body.plate.replace(/[\s-]/g, '').toUpperCase(),
+          hasOfficialPlate: /\d/.test(body.plate),
+          brand: body.brand ?? null,
+          model: body.model ?? null,
+          year: body.year ?? null,
+          detail: body.detail ?? null,
+          trailerFamily: body.trailerFamily ?? null,
+        }),
+    )
+  })
+}
+
+/** Un error de la edición, con el detail que mandaría el servidor y, si viene, su lista de campos. */
+export function updateFleetUnitProblem(
+  code: string,
+  status: number,
+  detail: string,
+  sink?: FleetUnitUpdateSink,
+  errors?: { field: string; message: string }[],
+) {
+  if (sink) sink.calls = []
+  return http.put(`${API}/fleet-units/:kind/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as FleetUnitUpdateRequest
+    if (sink) sink.calls = [...(sink.calls ?? []), { kind: String(params.kind), id: String(params.id), body }]
+    return HttpResponse.json(
+      { type: `urn:tms:error:${code.toLowerCase()}`, title: 'Error', status, code, detail, traceId: 'test', ...(errors && { errors }) },
+      { status, headers: { 'Content-Type': 'application/problem+json' } },
+    )
+  })
+}
+
+export function updateFleetUnitNetworkError() {
+  return http.put(`${API}/fleet-units/:kind/:id`, () => HttpResponse.error())
 }

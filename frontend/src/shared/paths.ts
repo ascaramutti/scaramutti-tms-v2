@@ -89,6 +89,10 @@ export function fleetUnitDetailPath(kind: FleetUnitKind, id: number | string): s
   return `${FLEET_BASE}/${FLEET_UNIT_KIND_SEGMENTS[kind]}/${id}`
 }
 
+export function fleetUnitEditPath(kind: FleetUnitKind, id: number | string): string {
+  return `${fleetUnitDetailPath(kind, id)}/editar`
+}
+
 export function fleetUnitCreatePath(): string {
   return `${FLEET_BASE}/nueva`
 }

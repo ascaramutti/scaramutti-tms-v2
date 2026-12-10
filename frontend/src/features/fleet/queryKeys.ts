@@ -13,4 +13,5 @@ export const fleetKeys = {
   details: () => [...fleetKeys.all, 'detail'] as const,
   detail: (kind: FleetUnitKind, id: number) => [...fleetKeys.details(), kind, id] as const,
   create: () => [...fleetKeys.all, 'create'] as const,
+  update: (kind: FleetUnitKind, id: number) => [...fleetKeys.all, 'update', kind, id] as const,
 }

@@ -1,6 +1,11 @@
+import { Pencil } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { FleetUnitDetailResponse } from '../../../api'
 import { fleetUnitLabel } from '../../../shared/catalogs/fleetUnit'
+import { fleetUnitEditPath } from '../../../shared/paths'
 import { Badge } from '../../../shared/ui/Badge'
+import { buttonClasses } from '../../../shared/ui/buttonClasses'
+import { cn } from '../../../shared/utils/cn'
 import { formatDate } from '../../../shared/utils/formatters'
 import { fleetUnitSubtitle } from '../fleetUnitLabels'
 import { FleetUnitStatusBadge } from './FleetUnitStatusBadge'
@@ -23,10 +28,14 @@ export function FleetUnitDetailHeader({ unit }: { unit: FleetUnitDetailResponse 
           </Badge>
         )}
         <FleetUnitStatusBadge isActive={unit.isActive} />
+        <Link to={fleetUnitEditPath(unit.kind, unit.id)} className={cn(buttonClasses({ variant: 'secondary' }), 'ml-auto')}>
+          <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+          Editar
+        </Link>
       </div>
       {subtitle && <p className="mt-1 break-words text-sm text-fg-muted">{subtitle}</p>}
       {!unit.isActive && <p className="mt-1 break-words text-sm text-fg-body">{deactivationLine(unit)}</p>}
-      {!unit.hasOfficialPlate && <p className="mt-1 text-sm text-fg-body">Esta unidad no tiene placa oficial.</p>}
+      {!unit.hasOfficialPlate && <p className="mt-1 text-sm text-fg-body">Esta unidad no tiene placa oficial. Cuando llegue, cárgala desde Editar.</p>}
     </header>
   )
 }

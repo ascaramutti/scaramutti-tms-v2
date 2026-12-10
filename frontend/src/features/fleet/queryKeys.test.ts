@@ -43,6 +43,11 @@ describe('fleetKeys', () => {
     expect(fleetKeys.create()).toEqual(['fleet', 'create'])
   })
 
+  it('la edición tiene su clave de mutación por tipo e id, fuera de la rama de las fichas', () => {
+    expect(fleetKeys.update('TRAILER', 9)).toEqual(['fleet', 'update', 'TRAILER', 9])
+    expect(fleetKeys.update('TRACTOR', 9)).not.toEqual(fleetKeys.update('TRAILER', 9))
+  })
+
   it('cada combo de unidades cuelga de la rama que el alta invalida', () => {
     expect(sharedCatalogKeys.fleetUnitLists()).toEqual(['shared-catalogs', 'fleet-units'])
     expect(sharedCatalogKeys.fleetUnits({ kind: 'TRAILER', isActive: true }).slice(0, 2)).toEqual(
