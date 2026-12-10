@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { delay, http, HttpResponse } from 'msw'
 import { axe } from 'vitest-axe'
 import { FleetListPage, SEARCH_DEBOUNCE_MS } from './FleetListPage'
-import { FLEET_BASE } from '../../../shared/paths'
+import { FLEET_BASE, fleetUnitDetailPath } from '../../../shared/paths'
 import { server } from '../../../test/mocks/server'
 import { fakeFleetUnit, fleetUnitsByFilter } from '../../../test/mocks/handlers/shared-catalogs'
 import type { ProductsCaptureSink } from '../../../test/mocks/handlers/warehouse'
@@ -75,6 +75,7 @@ function renderPage(queryClient = newQueryClient()) {
     [
       { path: FLEET_BASE, element: <FleetListPage /> },
       { path: '/otra', element: <Link to={FLEET_BASE}>Volver</Link> },
+      { path: `${FLEET_BASE}/:tipo/:id`, element: <p>Ficha de la unidad</p> },
     ],
     { initialEntries: [FLEET_BASE] },
   )
@@ -318,12 +319,51 @@ describe('FleetListPage', () => {
       expect(screen.queryByText(/revisa la escritura/i)).not.toBeInTheDocument()
     })
 
-    it('no ofrece escribir: ni enlaces ni botones con filas', async () => {
+    it('no ofrece escribir: ni enlaces ni más botones que las filas', async () => {
       flota([TRACTO, CAMACUNA])
       renderPage()
       await esperarFilas(2)
       expect(screen.queryAllByRole('link')).toEqual([])
-      expect(screen.queryAllByRole('button')).toEqual([])
+      expect(screen.queryAllByRole('button')).toEqual(filas())
+    })
+  })
+
+  describe('la ficha desde la lista', () => {
+    it('el clic en una fila abre la ficha de esa unidad, por su tipo y su id', async () => {
+      const user = userEvent.setup()
+      // El mismo id en dos tipos: abrir por el id solo llevaría a la otra.
+      flota([TRACTO, fakeFleetUnit({ ...CAMACUNA, id: TRACTO.id })])
+      const { router } = renderPage()
+      await esperarFilas(2)
+      await user.click(filaDe('ZC2345'))
+      expect(router.state.location.pathname).toBe(fleetUnitDetailPath('TRAILER', TRACTO.id))
+    })
+
+    it('Enter sobre una fila también la abre', async () => {
+      const user = userEvent.setup()
+      flota([ESCOLTA])
+      const { router } = renderPage()
+      await user.selectOptions(selectEstado(), ESTADO.all)
+      await esperarFilas(1)
+      filaDe('ZE9876').focus()
+      await user.keyboard('{Enter}')
+      expect(router.state.location.pathname).toBe(fleetUnitDetailPath('ESCORT', ESCOLTA.id))
+    })
+
+    it('el nombre de cada fila dice lo que dicen sus celdas', async () => {
+      const user = userEvent.setup()
+      const sinNada = fakeFleetUnit({ ...TRACTO, id: 8, plate: 'ZT4321', brand: null, model: null, year: null, detail: null })
+      flota([TRACTO, MODULAR, ESCOLTA, sinNada])
+      renderPage()
+      await esperarFilas(3)
+      await user.selectOptions(selectEstado(), ESTADO.all)
+      await esperarFilas(4)
+      expect(filas().map((fila) => fila.getAttribute('aria-label'))).toEqual([
+        'Ver la ficha de Tracto ZT1234, Volvo FH · 2019 · brazo grúa, activa',
+        'Ver la ficha de Carreta ZQAAAA, sin placa oficial, Modular, activa',
+        'Ver la ficha de Escolta ZE9876, Toyota Hilux · 2021, de baja',
+        'Ver la ficha de Tracto ZT4321, sin descripción, activa',
+      ])
     })
   })
 

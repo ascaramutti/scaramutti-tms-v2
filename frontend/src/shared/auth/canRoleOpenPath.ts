@@ -23,9 +23,9 @@ import {
 /**
  * Si un rol puede abrir una ruta de la aplicación.
  *
- * Existe para una sola decisión: cuando alguien llega al login por un enlace
- * directo, el destino guardado gana, salvo que su rol no pueda verlo. Sin esta
- * pregunta, un despachador que abre un enlace a una cotización aterriza en la
+ * Cuando alguien llega al login por un enlace directo, el destino guardado
+ * gana, salvo que su rol no pueda verlo. Sin esta pregunta, un despachador que
+ * abre un enlace a una cotización aterriza en la
  * pantalla de "Sin acceso", que es un error de permisos donde debería haber una
  * pantalla de trabajo.
  *

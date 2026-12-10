@@ -9,6 +9,7 @@ import {
   USERS_BASE,
   WAREHOUSE_BASE,
   WORKERS_BASE,
+  fleetUnitDetailPath,
 } from '../paths'
 
 describe('canRoleOpenPath', () => {
@@ -206,6 +207,21 @@ describe('canRoleOpenPath', () => {
       }
     },
   )
+
+  it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+    '%s abre la ficha de una unidad de cada tipo',
+    (role) => {
+      for (const kind of ['TRACTOR', 'TRAILER', 'ESCORT'] as const) {
+        expect(canRoleOpenPath(fleetUnitDetailPath(kind, 7), role)).toBe(true)
+      }
+    },
+  )
+
+  it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)('%s no abre la ficha de ninguna unidad', (role) => {
+    for (const kind of ['TRACTOR', 'TRAILER', 'ESCORT'] as const) {
+      expect(canRoleOpenPath(fleetUnitDetailPath(kind, 7), role)).toBe(false)
+    }
+  })
 
   it('no confunde con la flota una ruta que solo comparte el comienzo', () => {
     expect(canRoleOpenPath(`${FLEET_BASE}X`, 'sales')).toBe(true)

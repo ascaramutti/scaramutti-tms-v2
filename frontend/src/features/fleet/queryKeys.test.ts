@@ -26,6 +26,15 @@ describe('fleetKeys', () => {
     expect(new Set(claves).size).toBe(4)
   })
 
+  it('la ficha cuelga de su propia rama con el tipo y el id', () => {
+    expect(fleetKeys.details()).toEqual(['fleet', 'detail'])
+    expect(fleetKeys.detail('TRAILER', 9)).toEqual(['fleet', 'detail', 'TRAILER', 9])
+  })
+
+  it('un tracto y una carreta con el mismo id son entradas distintas', () => {
+    expect(fleetKeys.detail('TRACTOR', 9)).not.toEqual(fleetKeys.detail('TRAILER', 9))
+  })
+
   it('la lista no comparte rama con los combos', () => {
     expect(fleetKeys.all[0]).not.toBe(sharedCatalogKeys.all[0])
   })

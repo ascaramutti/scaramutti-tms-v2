@@ -40,6 +40,8 @@ import { UsersListPage } from './features/users/pages/UsersListPage'
 import { UserAccountDetailPage } from './features/users/pages/UserAccountDetailPage'
 import { UserCreatePage } from './features/users/pages/UserCreatePage'
 import { FleetListPage } from './features/fleet/pages/FleetListPage'
+import { FleetUnitDetailPage } from './features/fleet/pages/FleetUnitDetailPage'
+import { RequireFleetUnitKind } from './features/fleet/RequireFleetUnitKind'
 import { CotizacionWizardPage } from './features/quotations/pages/CotizacionWizardPage'
 import { StockListPage } from './features/warehouse/pages/StockListPage'
 import { ProductDetailPage } from './features/warehouse/pages/ProductDetailPage'
@@ -224,6 +226,18 @@ export const routes: RouteObject[] = [
           <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
             <FleetListPage />
           </ProtectedRoute>
+        ),
+      },
+      {
+        path: `${FLEET_BASE}/:tipo/:id`,
+        element: (
+          <RequireFleetUnitKind>
+            <RequireNumericId>
+              <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+                <FleetUnitDetailPage />
+              </ProtectedRoute>
+            </RequireNumericId>
+          </RequireFleetUnitKind>
         ),
       },
       // Módulo Almacén, con su propia raíz. Hasta la mudanza de 2026-09 colgaba

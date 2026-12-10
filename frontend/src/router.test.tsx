@@ -11,6 +11,7 @@ import {
   userAccountDetailPath,
   workerDetailPath,
   workerEditPath,
+  fleetUnitDetailPath,
 } from './shared/paths'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -29,6 +30,14 @@ import { ThemeProvider } from './shared/ui/theme/ThemeContext'
 import { tokenStorage } from './shared/auth/tokenStorage'
 import { server } from './test/mocks/server'
 import { fakeUser } from './test/mocks/handlers/auth'
+import {
+  fakeFleetUnitDetail,
+  fakeFleetUnitDetailOfKind,
+  fleetUnitDetailByKind,
+  fleetUnitDetailOk,
+  type FleetUnitDetailSink,
+} from './test/mocks/handlers/fleet'
+import { landingPathFor } from './shared/auth/roleLanding'
 import type { SessionUser, UserRole } from './api'
 
 const API = 'http://localhost:8080/api/v1'
@@ -712,6 +721,59 @@ describe('router - URL viejas y la raíz del dominio', () => {
     it('en la lista, Flota queda marcado en el menú', async () => {
       renderRouteAs('finance_manager', FLEET_BASE)
       await screen.findByRole('heading', { level: 1, name: /^flota$/i })
+      expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+      '%s abre la ficha de una unidad',
+      async (role) => {
+        server.use(fleetUnitDetailOk(fakeFleetUnitDetailOfKind('TRAILER')))
+        renderRouteAs(role, fleetUnitDetailPath('TRAILER', 9))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Carreta ZC2345' })).toBeInTheDocument()
+      },
+    )
+
+    it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)(
+      '%s recibe Sin acceso a Flota en la ficha de una unidad, sin pedirla',
+      async (role) => {
+        const sink: FleetUnitDetailSink = {}
+        server.use(fleetUnitDetailOk(fakeFleetUnitDetail(), sink))
+        renderRouteAs(role, fleetUnitDetailPath('TRACTOR', 5))
+        expect(await screen.findByText(/sin acceso a flota/i)).toBeInTheDocument()
+        expect(sink.calls).toEqual([])
+      },
+    )
+
+    /** Con un cargo que no abre la flota: "Sin acceso" diría que la guarda de cargo corrió primero. */
+    it.each(['camiones/5', 'tracto/5', 'Tractos/5', 'tractos/abc', 'tractos/0', 'tractos/1e2', 'carretas/-3'])(
+      'un tipo o un id que no existen llevan a la pantalla de siempre, antes que la guarda de cargo: %s',
+      async (resto) => {
+        const router = goTo('sales', `${FLEET_BASE}/${resto}`)
+        await waitFor(() => expect(router.state.location.pathname).toBe(landingPathFor('sales')))
+        expect(screen.queryByText(/sin acceso a flota/i)).not.toBeInTheDocument()
+      },
+    )
+
+    it.each([
+      ['tractos/12', 'Tracto ZT1234'],
+      ['carretas/12', 'Carreta ZC2345'],
+      ['escoltas/12', 'Escolta ZE9876'],
+    ])('un tipo y un id válidos llegan a la ficha: %s', async (resto, titulo) => {
+      server.use(fleetUnitDetailByKind())
+      const router = goTo('admin', `${FLEET_BASE}/${resto}`)
+      await screen.findByRole('heading', { level: 1, name: titulo })
+      expect(router.state.location.pathname).toBe(`${FLEET_BASE}/${resto}`)
+    })
+
+    it('sin sesión la ficha de una unidad lleva al login', async () => {
+      const router = goTo(null, fleetUnitDetailPath('ESCORT', 3))
+      await waitFor(() => expect(router.state.location.pathname).toBe(LOGIN_PATH))
+    })
+
+    it('en la ficha de una unidad, Flota queda marcado en el menú', async () => {
+      server.use(fleetUnitDetailOk(fakeFleetUnitDetail()))
+      renderRouteAs('finance_manager', fleetUnitDetailPath('TRACTOR', 5))
+      await screen.findByRole('heading', { level: 1, name: 'Tracto ZT1234' })
       expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
     })
   })
