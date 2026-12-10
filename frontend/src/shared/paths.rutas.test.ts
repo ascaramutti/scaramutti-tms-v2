@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { RouteObject } from 'react-router-dom'
 import { routes } from '../router'
 import {
+  fleetUnitCreatePath,
   fleetUnitDetailPath,
   fleetUnitKindFromSegment,
   userAccountCreatePath,
@@ -41,6 +42,7 @@ const RUTAS = [
   '/usuarios/nuevo',
   '/usuarios/:id',
   '/flota',
+  '/flota/nueva',
   '/flota/:tipo/:id',
   '/almacen',
   '/almacen/entradas/nueva',
@@ -105,6 +107,10 @@ describe('las URL de la aplicación', () => {
     expect(fleetUnitDetailPath('TRACTOR', 7)).toBe('/flota/tractos/7')
     expect(fleetUnitDetailPath('TRAILER', '7')).toBe('/flota/carretas/7')
     expect(fleetUnitDetailPath('ESCORT', 7)).toBe('/flota/escoltas/7')
+  })
+
+  it('el alta de una unidad cuelga de la raíz de la flota, sin tipo', () => {
+    expect(fleetUnitCreatePath()).toBe('/flota/nueva')
   })
 
   it('cada tipo de la URL vuelve a su tipo, y ningún otro texto es un tipo', () => {

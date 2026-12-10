@@ -11,6 +11,7 @@ import {
   userAccountDetailPath,
   workerDetailPath,
   workerEditPath,
+  fleetUnitCreatePath,
   fleetUnitDetailPath,
 } from './shared/paths'
 import { describe, expect, it, beforeEach } from 'vitest'
@@ -36,6 +37,8 @@ import {
   fleetUnitDetailByKind,
   fleetUnitDetailOk,
   type FleetUnitDetailSink,
+  createFleetUnitCapture,
+  type FleetUnitCreateSink,
 } from './test/mocks/handlers/fleet'
 import { landingPathFor } from './shared/auth/roleLanding'
 import type { SessionUser, UserRole } from './api'
@@ -768,6 +771,40 @@ describe('router - URL viejas y la raíz del dominio', () => {
     it('sin sesión la ficha de una unidad lleva al login', async () => {
       const router = goTo(null, fleetUnitDetailPath('ESCORT', 3))
       await waitFor(() => expect(router.state.location.pathname).toBe(LOGIN_PATH))
+    })
+
+    it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+      '%s ve "Nueva unidad" en la lista y llega con él al alta',
+      async (role) => {
+        const user = userEvent.setup()
+        const router = goTo(role, FLEET_BASE)
+        await user.click(await screen.findByRole('link', { name: 'Nueva unidad' }))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Nueva unidad' })).toBeInTheDocument()
+        expect(router.state.location.pathname).toBe(fleetUnitCreatePath())
+      },
+    )
+
+    it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)(
+      '%s recibe Sin acceso a Flota en el alta de una unidad, sin enviar nada',
+      async (role) => {
+        const sink: FleetUnitCreateSink = {}
+        server.use(createFleetUnitCapture(sink))
+        renderRouteAs(role, fleetUnitCreatePath())
+        expect(await screen.findByText(/sin acceso a flota/i)).toBeInTheDocument()
+        expect(screen.queryByRole('heading', { level: 1, name: 'Nueva unidad' })).not.toBeInTheDocument()
+        expect(sink.bodies).toEqual([])
+      },
+    )
+
+    it('sin sesión el alta de una unidad lleva al login', async () => {
+      const router = goTo(null, fleetUnitCreatePath())
+      await waitFor(() => expect(router.state.location.pathname).toBe(LOGIN_PATH))
+    })
+
+    it('en el alta de una unidad, Flota queda marcado en el menú', async () => {
+      renderRouteAs('finance_manager', fleetUnitCreatePath())
+      await screen.findByRole('heading', { level: 1, name: 'Nueva unidad' })
+      expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
     })
 
     it('en la ficha de una unidad, Flota queda marcado en el menú', async () => {

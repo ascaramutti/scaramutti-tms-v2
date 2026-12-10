@@ -2,6 +2,7 @@ import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
   FLEET_BASE,
+  fleetUnitCreatePath,
   LOGIN_PATH,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -40,6 +41,7 @@ import { UsersListPage } from './features/users/pages/UsersListPage'
 import { UserAccountDetailPage } from './features/users/pages/UserAccountDetailPage'
 import { UserCreatePage } from './features/users/pages/UserCreatePage'
 import { FleetListPage } from './features/fleet/pages/FleetListPage'
+import { FleetUnitCreatePage } from './features/fleet/pages/FleetUnitCreatePage'
 import { FleetUnitDetailPage } from './features/fleet/pages/FleetUnitDetailPage'
 import { RequireFleetUnitKind } from './features/fleet/RequireFleetUnitKind'
 import { CotizacionWizardPage } from './features/quotations/pages/CotizacionWizardPage'
@@ -225,6 +227,14 @@ export const routes: RouteObject[] = [
         element: (
           <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
             <FleetListPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: fleetUnitCreatePath(),
+        element: (
+          <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+            <FleetUnitCreatePage />
           </ProtectedRoute>
         ),
       },

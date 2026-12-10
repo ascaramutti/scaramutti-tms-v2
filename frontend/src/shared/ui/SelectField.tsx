@@ -22,6 +22,8 @@ interface SelectFieldProps<T extends FieldValues> {
   disabled?: boolean
   /** Clases extra para el `<label>` (ej. reservar altura en grids multi-columna para alinear). */
   labelClassName?: string
+  /** Obligatorio: lo anuncia el lector de pantalla y lo marca un asterisco que no se lee. */
+  required?: boolean
 }
 
 /**
@@ -40,6 +42,7 @@ export function SelectField<T extends FieldValues>({
   helperText,
   disabled,
   labelClassName,
+  required,
 }: SelectFieldProps<T>) {
   const helperId = helperText ? `${id}-helper` : undefined
   const errorId = error ? `${id}-error` : undefined
@@ -47,6 +50,7 @@ export function SelectField<T extends FieldValues>({
     <div>
       <label htmlFor={id} className={cn(FIELD_LABEL, labelClassName)}>
         {label}
+        {required && <span aria-hidden="true"> *</span>}
       </label>
       <Controller
         name={name}
@@ -64,6 +68,7 @@ export function SelectField<T extends FieldValues>({
             }
             onBlur={field.onBlur}
             aria-invalid={!!error}
+            aria-required={required || undefined}
             aria-describedby={[helperId, errorId].filter(Boolean).join(' ') || undefined}
             className={cn('w-full', fieldClasses({ invalid: !!error }), FIELD_DISABLED)}
           >
