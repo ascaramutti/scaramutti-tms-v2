@@ -43,6 +43,7 @@ import { UserCreatePage } from './features/users/pages/UserCreatePage'
 import { FleetListPage } from './features/fleet/pages/FleetListPage'
 import { FleetUnitCreatePage } from './features/fleet/pages/FleetUnitCreatePage'
 import { FleetUnitDetailPage } from './features/fleet/pages/FleetUnitDetailPage'
+import { FleetUnitEditPage } from './features/fleet/pages/FleetUnitEditPage'
 import { RequireFleetUnitKind } from './features/fleet/RequireFleetUnitKind'
 import { CotizacionWizardPage } from './features/quotations/pages/CotizacionWizardPage'
 import { StockListPage } from './features/warehouse/pages/StockListPage'
@@ -245,6 +246,18 @@ export const routes: RouteObject[] = [
             <RequireNumericId>
               <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
                 <FleetUnitDetailPage />
+              </ProtectedRoute>
+            </RequireNumericId>
+          </RequireFleetUnitKind>
+        ),
+      },
+      {
+        path: `${FLEET_BASE}/:tipo/:id/editar`,
+        element: (
+          <RequireFleetUnitKind>
+            <RequireNumericId>
+              <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+                <FleetUnitEditPage />
               </ProtectedRoute>
             </RequireNumericId>
           </RequireFleetUnitKind>

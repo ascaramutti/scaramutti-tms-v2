@@ -9,22 +9,28 @@ import { Card } from '../../../shared/ui/Card'
 import { SelectField } from '../../../shared/ui/SelectField'
 import { TextField } from '../../../shared/ui/TextField'
 import {
+  FLEET_UNIT_PLATE_CHANGED_ELSEWHERE,
   firstInFormOrder,
+  isUnlistedValidationError,
   readFleetUnitApiError,
   type FleetUnitApiError,
   type FleetUnitField,
 } from '../fleetApiErrors'
 import { TRAILER_FAMILY_LABEL } from '../fleetUnitLabels'
-import { buildFleetUnitSchema, displayPlate, type FleetUnitFormValues } from '../schemas/fleetUnit.schema'
+import { buildFleetUnitSchema, displayPlate, plateChanged, type FleetUnitFormValues } from '../schemas/fleetUnit.schema'
 
 interface FleetUnitFormProps {
   defaultValues: FleetUnitFormValues
+  /** En la edición, la unidad guardada: el tipo queda fijo y un cambio de placa pide motivo. */
+  editing?: Pick<FleetUnitDetailResponse, 'plate' | 'hasOfficialPlate'>
   save: (values: FleetUnitFormValues) => Promise<FleetUnitDetailResponse>
   errors: Record<string, FleetUnitApiError>
   fallbackMessage: string
   submitLabel: string
   onSaved: (saved: FleetUnitDetailResponse) => void
   onCancel: () => void
+  /** Un error que atiende la página; si devuelve true, el formulario no lo muestra. */
+  handleOwnError?: (error: unknown) => boolean
 }
 
 const KIND_OPTIONS = (Object.keys(FLEET_UNIT_KIND_LABEL) as FleetUnitKind[]).map((kind) => ({
@@ -39,14 +45,17 @@ const FAMILY_OPTIONS = (Object.keys(TRAILER_FAMILY_LABEL) as TrailerFamily[]).ma
 
 export function FleetUnitForm({
   defaultValues,
+  editing,
   save,
   errors: apiErrors,
   fallbackMessage,
   submitLabel,
   onSaved,
   onCancel,
+  handleOwnError,
 }: FleetUnitFormProps) {
-  const schema = useMemo(() => buildFleetUnitSchema(), [])
+  const savedPlate = editing?.plate
+  const schema = useMemo(() => buildFleetUnitSchema({ savedPlate }), [savedPlate])
   const { register, control, handleSubmit, setError, setValue, clearErrors, setFocus, formState } =
     useForm<FleetUnitFormValues>({
       resolver: zodResolver(schema),
@@ -63,6 +72,8 @@ export function FleetUnitForm({
   const [generalError, setGeneralError] = useState<string | null>(null)
   const kind = useWatch({ control, name: 'kind' })
   const isTrailer = kind === 'TRAILER'
+  const plateValue = useWatch({ control, name: 'plate' })
+  const asksReason = plateChanged(plateValue, savedPlate)
 
   // Lo que el tipo nuevo no lleva se borra: oculto, no se ve ni se envía. Marca y descripción
   // las llevan los tres y se quedan.
@@ -98,15 +109,39 @@ export function FleetUnitForm({
       setSaved(true)
       onSaved(result)
     } catch (error) {
+      if (handleOwnError?.(error)) return
       const outcome = readFleetUnitApiError(error, apiErrors, fallbackMessage)
       if (outcome.kind === 'general') {
-        setGeneralError(outcome.message)
+        // Sin placa oficial y sin tocarla, el número solo se pide si otra persona ya le cargó la placa.
+        const plateLoadedElsewhere =
+          editing !== undefined &&
+          !editing.hasOfficialPlate &&
+          !plateChanged(values.plate, savedPlate) &&
+          isUnlistedValidationError(error)
+        setGeneralError(plateLoadedElsewhere ? FLEET_UNIT_PLATE_CHANGED_ELSEWHERE : outcome.message)
         pendingFocus.current = 'submit'
         return
       }
-      for (const { field, message } of outcome.fields) setError(field, { type: 'backend', message })
-      pendingFocus.current = firstInFormOrder(outcome.fields.map(({ field }) => field)) ?? 'submit'
+      // Un campo que no está a la vista no mostraría su error: lo dice el aviso general.
+      const shown = outcome.fields.filter(({ field }) => isOnScreen(field, values))
+      const hidden = outcome.fields.filter(({ field }) => !isOnScreen(field, values))
+      for (const { field, message } of shown) setError(field, { type: 'backend', message })
+      if (hidden.length > 0) {
+        setGeneralError(
+          hidden.some(({ field }) => field === 'plateChangeReason')
+            ? FLEET_UNIT_PLATE_CHANGED_ELSEWHERE
+            : hidden.map(({ message }) => message).join(' '),
+        )
+      }
+      pendingFocus.current = firstInFormOrder(shown.map(({ field }) => field)) ?? 'submit'
     }
+  }
+
+  const isOnScreen = (field: FleetUnitField, values: FleetUnitFormValues) => {
+    if (field === 'plateChangeReason') return plateChanged(values.plate, savedPlate)
+    if (field === 'trailerFamily') return values.kind === 'TRAILER'
+    if (field === 'model' || field === 'year') return values.kind !== 'TRAILER'
+    return true
   }
 
   const focusFirstInvalid = (invalid: Partial<Record<FleetUnitField, unknown>>) => {
@@ -132,21 +167,37 @@ export function FleetUnitForm({
             control={control}
             options={KIND_OPTIONS}
             error={errors.kind?.message}
-            disabled={locked}
-            required
+            helperText={editing && 'No se cambia.'}
+            disabled={locked || editing !== undefined}
+            required={!editing}
           />
         </div>
         <div className="sm:max-w-xs">
           <TextField
             id="flota-plate"
             label="Placa"
-            helperText="6 letras o números, sin guion"
+            helperText={
+              editing && !editing.hasOfficialPlate
+                ? 'Esta unidad no tiene placa oficial. Cuando llegue, escríbela aquí.'
+                : '6 letras o números, sin guion'
+            }
             error={errors.plate?.message}
             disabled={locked}
             required
             register={plate}
           />
         </div>
+        {asksReason && (
+          <TextField
+            id="flota-plate-reason"
+            label="Motivo del cambio de placa"
+            helperText={`Cambias la placa de ${savedPlate} a ${displayPlate(plateValue)}. Este cambio queda registrado.`}
+            error={errors.plateChangeReason?.message}
+            disabled={locked}
+            required
+            register={register('plateChangeReason')}
+          />
+        )}
         {/* Con clave: sin ella, React reusa el campo de un tipo para el del otro y borrar uno borra el otro. */}
         {isTrailer ? (
           <div key="trailer" className="grid grid-cols-1 gap-4 sm:grid-cols-2">

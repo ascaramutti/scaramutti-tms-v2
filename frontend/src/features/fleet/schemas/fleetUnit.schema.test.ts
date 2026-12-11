@@ -3,9 +3,13 @@ import {
   buildFleetUnitSchema,
   displayPlate,
   fleetUnitCreateDefaults,
+  fleetUnitEditDefaults,
+  plateChanged,
   toFleetUnitCreateRequest,
+  toFleetUnitUpdateRequest,
   type FleetUnitFormValues,
 } from './fleetUnit.schema'
+import { fakeFleetUnitDetail, fakeFleetUnitDetailOfKind } from '../../../test/mocks/handlers/fleet'
 
 const TOPE = 2027
 
@@ -13,8 +17,8 @@ function valores(overrides: Partial<FleetUnitFormValues> = {}): FleetUnitFormVal
   return { ...fleetUnitCreateDefaults(), plate: 'ZT1234', ...overrides }
 }
 
-function errores(values: FleetUnitFormValues) {
-  const resultado = buildFleetUnitSchema({ maxYear: TOPE }).safeParse(values)
+function errores(values: FleetUnitFormValues, savedPlate?: string) {
+  const resultado = buildFleetUnitSchema({ maxYear: TOPE, savedPlate }).safeParse(values)
   return resultado.success ? {} : Object.fromEntries(resultado.error.issues.map((issue) => [issue.path.join('.'), issue.message]))
 }
 
@@ -91,5 +95,88 @@ describe('toFleetUnitCreateRequest', () => {
       kind: 'TRACTOR',
       plate: 'ZT1234',
     })
+  })
+})
+
+describe('la edición', () => {
+  it.each([
+    ['ZT1234', false],
+    ['zt-1234', false],
+    [' z t 1 2 3 4 ', false],
+    ['ZT1235', true],
+    ['ZT123', true],
+  ])('"%s" contra ZT1234: ¿cambió la placa? %s', (plate, cambio) => {
+    expect(plateChanged(plate, 'ZT1234')).toBe(cambio)
+  })
+
+  it('en el alta no hay placa guardada: nunca cambia', () => {
+    expect(plateChanged('ZT1235', undefined)).toBe(false)
+  })
+
+  it('el código sin números de una unidad sin placa oficial se acepta mientras no cambie', () => {
+    expect(errores(valores({ plate: 'zq-aaaa' }), 'ZQAAAA')).toEqual({})
+    expect(errores(valores({ plate: 'ZQAAAB', plateChangeReason: 'abc' }), 'ZQAAAA')).toEqual({
+      plate: 'La placa lleva al menos un número.',
+    })
+  })
+
+  it('la forma se exige aunque la placa no cambie', () => {
+    expect(errores(valores({ plate: 'ZT12' }), 'ZT12')).toEqual({ plate: 'La placa tiene 6 letras o números.' })
+  })
+
+  it('el motivo se pide solo con la placa cambiada, de 3 a 200 sin contar los invisibles de los bordes', () => {
+    const motivo = 'Escribe el motivo del cambio de placa (al menos 3 caracteres).'
+    expect(errores(valores({ plateChangeReason: '' }), 'ZT1234')).toEqual({})
+    expect(errores(valores({ plateChangeReason: 'm'.repeat(201) }), 'ZT1234')).toEqual({})
+    expect(errores(valores({ plate: 'ZT1235' }), 'ZT1234')).toEqual({ plateChangeReason: motivo })
+    expect(errores(valores({ plate: 'ZT1235', plateChangeReason: '\u3000ab\u200b' }), 'ZT1234')).toEqual({
+      plateChangeReason: motivo,
+    })
+    expect(errores(valores({ plate: 'ZT1235', plateChangeReason: '\u3000abc\u200b' }), 'ZT1234')).toEqual({})
+    expect(errores(valores({ plate: 'ZT1235', plateChangeReason: ` ${'m'.repeat(200)} ` }), 'ZT1234')).toEqual({})
+    expect(errores(valores({ plate: 'ZT1235', plateChangeReason: 'm'.repeat(201) }), 'ZT1234')).toEqual({
+      plateChangeReason: 'Escribe hasta 200 caracteres.',
+    })
+  })
+
+  it('en el alta el motivo no se mide', () => {
+    expect(errores(valores({ plateChangeReason: 'm'.repeat(201) }))).toEqual({})
+  })
+
+  it('abre con lo guardado, y lo que no tiene, vacío', () => {
+    expect(fleetUnitEditDefaults(fakeFleetUnitDetail())).toEqual({
+      kind: 'TRACTOR',
+      plate: 'ZT1234',
+      brand: 'Volvo',
+      model: 'FH',
+      year: '2019',
+      trailerFamily: null,
+      detail: 'brazo grúa',
+      plateChangeReason: '',
+    })
+    expect(fleetUnitEditDefaults(fakeFleetUnitDetailOfKind('TRAILER'))).toEqual({
+      kind: 'TRAILER',
+      plate: 'ZC2345',
+      brand: 'Randon',
+      model: '',
+      year: '',
+      trailerFamily: 'CAMACUNA',
+      detail: 'c/ motor 45',
+      plateChangeReason: '',
+    })
+  })
+
+  it('el cuerpo no lleva el tipo; el motivo, recortado, solo si la placa cambió', () => {
+    const tracto = fleetUnitEditDefaults(fakeFleetUnitDetail())
+    expect(toFleetUnitUpdateRequest({ ...tracto, plateChangeReason: 'abc' }, 'ZT1234')).toEqual({
+      plate: 'ZT1234',
+      brand: 'Volvo',
+      model: 'FH',
+      year: 2019,
+      detail: 'brazo grúa',
+    })
+    expect(
+      toFleetUnitUpdateRequest({ ...tracto, plate: 'zt-1235', plateChangeReason: '\u3000 abc \u200b' }, 'ZT1234'),
+    ).toEqual({ plate: 'zt-1235', plateChangeReason: 'abc', brand: 'Volvo', model: 'FH', year: 2019, detail: 'brazo grúa' })
   })
 })

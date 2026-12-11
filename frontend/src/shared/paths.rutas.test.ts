@@ -4,6 +4,7 @@ import { routes } from '../router'
 import {
   fleetUnitCreatePath,
   fleetUnitDetailPath,
+  fleetUnitEditPath,
   fleetUnitKindFromSegment,
   userAccountCreatePath,
   userAccountDetailPath,
@@ -44,6 +45,7 @@ const RUTAS = [
   '/flota',
   '/flota/nueva',
   '/flota/:tipo/:id',
+  '/flota/:tipo/:id/editar',
   '/almacen',
   '/almacen/entradas/nueva',
   '/almacen/entradas',
@@ -107,6 +109,11 @@ describe('las URL de la aplicación', () => {
     expect(fleetUnitDetailPath('TRACTOR', 7)).toBe('/flota/tractos/7')
     expect(fleetUnitDetailPath('TRAILER', '7')).toBe('/flota/carretas/7')
     expect(fleetUnitDetailPath('ESCORT', 7)).toBe('/flota/escoltas/7')
+  })
+
+  it('la edición de una unidad cuelga de su ficha', () => {
+    expect(fleetUnitEditPath('TRAILER', 9)).toBe('/flota/carretas/9/editar')
+    expect(fleetUnitEditPath('ESCORT', '3')).toBe('/flota/escoltas/3/editar')
   })
 
   it('el alta de una unidad cuelga de la raíz de la flota, sin tipo', () => {

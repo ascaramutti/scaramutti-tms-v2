@@ -1,6 +1,6 @@
 import { isAxiosError } from 'axios'
 import type { Problem } from '../../api'
-import type { FleetUnitFormValues } from './schemas/fleetUnit.schema'
+import { PLATE_REASON_MESSAGE, type FleetUnitFormValues } from './schemas/fleetUnit.schema'
 
 export type FleetUnitField = keyof FleetUnitFormValues
 
@@ -18,10 +18,22 @@ export const FLEET_UNIT_CREATE_ERRORS: Record<string, FleetUnitApiError> = {
   'COM-003': { message: 'No tienes permiso para modificar la flota.' },
 }
 
+/** La edición suma el motivo y la unidad que no existe; esta última la atiende la página. */
+export const FLEET_UNIT_UPDATE_ERRORS: Record<string, FleetUnitApiError> = {
+  ...FLEET_UNIT_CREATE_ERRORS,
+  'FLT-003': { field: 'plateChangeReason', message: PLATE_REASON_MESSAGE },
+  'FLT-001': { message: 'Esta unidad no existe.' },
+}
+
+/** El servidor pidió motivo sin que la placa cambiara aquí: otra persona la cambió desde que se abrió la edición. */
+export const FLEET_UNIT_PLATE_CHANGED_ELSEWHERE =
+  'La placa de esta unidad cambió mientras la editabas. Vuelve a abrirla para ver la actual.'
+
 /** Los campos que el servidor puede nombrar en un 400, en el orden del formulario. */
 const FLEET_UNIT_FIELDS: readonly FleetUnitField[] = [
   'kind',
   'plate',
+  'plateChangeReason',
   'trailerFamily',
   'brand',
   'model',
@@ -36,6 +48,13 @@ export function firstInFormOrder(fields: readonly FleetUnitField[]): FleetUnitFi
 export type FleetUnitErrorOutcome =
   | { kind: 'fields'; fields: { field: FleetUnitField; message: string }[] }
   | { kind: 'general'; message: string }
+
+/** Un rechazo de validación del servidor que no nombra campos. */
+export function isUnlistedValidationError(error: unknown): boolean {
+  if (!isAxiosError(error) || error.response?.status !== 400) return false
+  const problem = error.response.data as Problem | undefined
+  return problem?.code === 'COM-001' && !problem.errors?.length
+}
 
 /** Dónde va un error del envío: en sus campos o, si no nombra ninguno del formulario, en el aviso general. */
 export function readFleetUnitApiError(

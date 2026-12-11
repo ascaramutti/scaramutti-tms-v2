@@ -13,6 +13,7 @@ import {
   workerEditPath,
   fleetUnitCreatePath,
   fleetUnitDetailPath,
+  fleetUnitEditPath,
 } from './shared/paths'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -804,6 +805,50 @@ describe('router - URL viejas y la raíz del dominio', () => {
     it('en el alta de una unidad, Flota queda marcado en el menú', async () => {
       renderRouteAs('finance_manager', fleetUnitCreatePath())
       await screen.findByRole('heading', { level: 1, name: 'Nueva unidad' })
+      expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
+    })
+
+    it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+      '%s ve "Editar" en la ficha y llega con él a la edición',
+      async (role) => {
+        const user = userEvent.setup()
+        server.use(fleetUnitDetailOk(fakeFleetUnitDetailOfKind('TRAILER')))
+        const router = goTo(role, fleetUnitDetailPath('TRAILER', 9))
+        await user.click(await screen.findByRole('link', { name: 'Editar' }))
+        expect(await screen.findByRole('heading', { level: 1, name: 'Editar Carreta ZC2345' })).toBeInTheDocument()
+        expect(router.state.location.pathname).toBe(fleetUnitEditPath('TRAILER', 9))
+      },
+    )
+
+    it.each(['sales', 'dispatcher', 'warehouse_keeper'] as const)(
+      '%s recibe Sin acceso a Flota en la edición de una unidad, sin pedirla',
+      async (role) => {
+        const sink: FleetUnitDetailSink = {}
+        server.use(fleetUnitDetailOk(fakeFleetUnitDetail(), sink))
+        renderRouteAs(role, fleetUnitEditPath('TRACTOR', 5))
+        expect(await screen.findByText(/sin acceso a flota/i)).toBeInTheDocument()
+        expect(sink.calls).toEqual([])
+      },
+    )
+
+    it.each(['camiones/5', 'tractos/abc', 'tractos/0', 'carretas/-3'])(
+      'en la edición, un tipo o un id inválidos van a la pantalla de siempre, antes que la guarda de cargo: %s',
+      async (resto) => {
+        const router = goTo('sales', `${FLEET_BASE}/${resto}/editar`)
+        await waitFor(() => expect(router.state.location.pathname).toBe(landingPathFor('sales')))
+        expect(screen.queryByText(/sin acceso a flota/i)).not.toBeInTheDocument()
+      },
+    )
+
+    it('sin sesión la edición de una unidad lleva al login', async () => {
+      const router = goTo(null, fleetUnitEditPath('ESCORT', 3))
+      await waitFor(() => expect(router.state.location.pathname).toBe(LOGIN_PATH))
+    })
+
+    it('en la edición de una unidad, Flota queda marcado en el menú', async () => {
+      server.use(fleetUnitDetailOk(fakeFleetUnitDetail()))
+      renderRouteAs('finance_manager', fleetUnitEditPath('TRACTOR', 5))
+      await screen.findByRole('heading', { level: 1, name: 'Editar Tracto ZT1234' })
       expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
     })
 
