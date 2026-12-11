@@ -25,6 +25,8 @@ interface TextareaProps {
   register: UseFormRegisterReturn
   /** Bloquea la escritura, p. ej. mientras el formulario se está enviando. */
   disabled?: boolean
+  /** Obligatorio: lo anuncia el lector de pantalla y lo marca un asterisco que no se lee. */
+  required?: boolean
   /** Contenido extra junto al label (ej. el badge "🔒 interno"). */
   labelSlot?: ReactNode
   /** Saneo aplicado en `onChange` antes de pasar el valor a RHF (ej. `stripControlChars`). */
@@ -51,6 +53,7 @@ export function Textarea({
   labelSlot,
   sanitize,
   disabled,
+  required,
 }: TextareaProps) {
   const helperId = helperText ? `${id}-helper` : undefined
   const counterId = showCounter ? `${id}-counter` : undefined
@@ -80,6 +83,7 @@ export function Textarea({
       <div className="mb-1.5 flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="text-sm font-medium text-fg-body">
           {label}
+          {required && <span aria-hidden="true"> *</span>}
         </label>
         {labelSlot && <span id={labelSlotId}>{labelSlot}</span>}
       </div>
@@ -91,6 +95,7 @@ export function Textarea({
         disabled={disabled}
         aria-invalid={!!error}
         aria-describedby={describedBy}
+        aria-required={required || undefined}
         className={cn(
           'w-full',
           fieldClasses({ invalid: !!error }),

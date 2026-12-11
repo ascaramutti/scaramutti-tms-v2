@@ -29,6 +29,21 @@ export const FLEET_UNIT_UPDATE_ERRORS: Record<string, FleetUnitApiError> = {
 export const FLEET_UNIT_PLATE_CHANGED_ELSEWHERE =
   'La placa de esta unidad cambió mientras la editabas. Vuelve a abrirla para ver la actual.'
 
+/** Dar de baja y reactivar: el motivo rechazado va en su campo y la unidad que no existe la atiende la página. */
+const FLEET_UNIT_STATUS_ERRORS: Record<string, string> = {
+  'FLT-007': FLEET_UNIT_CREATE_ERRORS['FLT-007'].message,
+  'COM-003': FLEET_UNIT_CREATE_ERRORS['COM-003'].message,
+}
+
+/** El aviso del diálogo: el texto propio del código o, sin él, el del servidor. */
+export function fleetUnitStatusErrorMessage(error: unknown): string {
+  const fallback = 'No se pudo cambiar el estado de la unidad. Intenta de nuevo.'
+  if (!isAxiosError(error)) return fallback
+  if (!error.response) return 'No pudimos conectar. Intenta de nuevo.'
+  const problem = error.response.data as Problem | undefined
+  return (problem?.code && FLEET_UNIT_STATUS_ERRORS[problem.code]) || problem?.detail || fallback
+}
+
 /** Los campos que el servidor puede nombrar en un 400, en el orden del formulario. */
 const FLEET_UNIT_FIELDS: readonly FleetUnitField[] = [
   'kind',
