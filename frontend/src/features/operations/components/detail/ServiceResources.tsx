@@ -9,6 +9,13 @@ import { RemoveResourceDialog } from '../resources/RemoveResourceDialog'
 import { DetailCard, Field } from './DetailCard'
 import { Button } from '../../../../shared/ui/Button'
 import { DriverReassignmentBadge } from '../DriverReassignmentBadge'
+import { ResourceWarningBadge } from '../ResourceWarningBadge'
+
+const NO_PLATE = '\u2014'
+const DEACTIVATED_UNIT_LABEL = 'De baja'
+// Un refuerzo lleva sus placas en una sola línea: la pastilla dice de cuál de las dos se trata.
+const DEACTIVATED_ADDITIONAL_TRACTOR_LABEL = 'Tracto de baja'
+const DEACTIVATED_ADDITIONAL_TRAILER_LABEL = 'Carreta de baja'
 
 interface ServiceResourcesProps {
   service: ServiceDetailResponse
@@ -69,7 +76,7 @@ export function ServiceResources({ service, canOperate }: ServiceResourcesProps)
       >
         <dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           {/* La alerta va a la vista junto a quien señala, como en cada refuerzo: el nombre,
-              la pastilla y el porqué. La lista solo marca el viaje; el detalle dice quién. */}
+              la pastilla y el porqué. La lista solo marca el viaje; el detalle dice qué recurso. */}
           <Field
             label="Conductor"
             value={
@@ -79,8 +86,24 @@ export function ServiceResources({ service, canOperate }: ServiceResourcesProps)
               </>
             }
           />
-          <Field label="Tracto" value={service.tractor?.plate ?? '—'} />
-          <Field label="Carreta" value={service.trailer?.plate ?? '—'} />
+          <Field
+            label="Tracto"
+            value={
+              <>
+                <p>{service.tractor?.plate ?? NO_PLATE}</p>
+                {service.tractorNeedsReassignment && <ResourceWarningBadge label={DEACTIVATED_UNIT_LABEL} />}
+              </>
+            }
+          />
+          <Field
+            label="Carreta"
+            value={
+              <>
+                <p>{service.trailer?.plate ?? NO_PLATE}</p>
+                {service.trailerNeedsReassignment && <ResourceWarningBadge label={DEACTIVATED_UNIT_LABEL} />}
+              </>
+            }
+          />
         </dl>
       </DetailCard>
 
@@ -155,6 +178,12 @@ export function ServiceResources({ service, canOperate }: ServiceResourcesProps)
                   )}
                 </div>
                 {resource.driverNeedsReassignment && <DriverReassignmentBadge />}
+                {resource.tractorNeedsReassignment && (
+                  <ResourceWarningBadge label={DEACTIVATED_ADDITIONAL_TRACTOR_LABEL} />
+                )}
+                {resource.trailerNeedsReassignment && (
+                  <ResourceWarningBadge label={DEACTIVATED_ADDITIONAL_TRAILER_LABEL} />
+                )}
                 <p className="mt-0.5 text-sm text-fg-body">{resource.reason}</p>
                 <p className="mt-0.5 text-xs text-fg-muted">
                   {resource.assignedBy.fullName} · {formatDateTime(resource.assignedAt)}
