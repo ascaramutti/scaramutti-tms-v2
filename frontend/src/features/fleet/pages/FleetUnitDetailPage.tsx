@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Truck } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import type { FleetUnitKind } from '../../../api'
 import { LandingRedirect } from '../../../shared/auth/LandingRedirect'
 import { FLEET_BASE, fleetUnitKindFromSegment } from '../../../shared/paths'
@@ -13,6 +14,8 @@ import { FleetUnitActiveTrips } from '../components/FleetUnitActiveTrips'
 import { FleetUnitAuditFooter } from '../components/FleetUnitAuditFooter'
 import { FleetUnitDetailCard } from '../components/FleetUnitDetailCard'
 import { FleetUnitDetailHeader } from '../components/FleetUnitDetailHeader'
+import { FleetUnitStatusDialog } from '../components/FleetUnitStatusDialog'
+import { FLEET_UNIT_UPDATE_ERRORS } from '../fleetApiErrors'
 import { useFleetUnit } from '../hooks/useFleetUnit'
 
 export function FleetUnitDetailPage() {
@@ -27,6 +30,7 @@ export function FleetUnitDetailPage() {
 function FleetUnitDetail({ kind, id }: { kind: FleetUnitKind; id: number }) {
   const navigate = useNavigate()
   const { data, isLoading, isError, error, refetch } = useFleetUnit(kind, id)
+  const [changingStatus, setChangingStatus] = useState(false)
 
   if (isLoading) {
     return (
@@ -78,7 +82,7 @@ function FleetUnitDetail({ kind, id }: { kind: FleetUnitKind; id: number }) {
 
   return (
     <Shell>
-      <FleetUnitDetailHeader unit={data} />
+      <FleetUnitDetailHeader unit={data} onChangeStatus={() => setChangingStatus(true)} />
       <FleetUnitDetailCard unit={data} />
       {data.kind !== 'ESCORT' && data.activeServices.length > 0 && (
         <FleetUnitActiveTrips services={data.activeServices} />
@@ -89,6 +93,16 @@ function FleetUnitDetail({ kind, id }: { kind: FleetUnitKind; id: number }) {
         updatedAt={data.updatedAt}
         updatedBy={data.updatedBy}
       />
+      {changingStatus && (
+        <FleetUnitStatusDialog
+          unit={data}
+          onClose={() => setChangingStatus(false)}
+          onNotFound={() => {
+            toast.error(FLEET_UNIT_UPDATE_ERRORS['FLT-001'].message)
+            navigate(FLEET_BASE, { replace: true })
+          }}
+        />
+      )}
     </Shell>
   )
 }

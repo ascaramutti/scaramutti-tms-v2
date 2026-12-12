@@ -40,7 +40,7 @@ export const PLATE_REASON_MESSAGE = 'Escribe el motivo del cambio de placa (al m
 // de tres caracteres pasaría aquí y volvería rechazado.
 const EDGE_BLANKS = /^[\p{Z}\p{Cc}\p{Cf}]+|[\p{Z}\p{Cc}\p{Cf}]+$/gu
 
-function trimEdgeBlanks(text: string): string {
+export function trimEdgeBlanks(text: string): string {
   return text.replace(EDGE_BLANKS, '')
 }
 

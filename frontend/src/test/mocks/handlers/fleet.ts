@@ -213,3 +213,79 @@ export function updateFleetUnitProblem(
 export function updateFleetUnitNetworkError() {
   return http.put(`${API}/fleet-units/:kind/:id`, () => HttpResponse.error())
 }
+
+export type FleetUnitStatusAction = 'deactivate' | 'reactivate'
+
+export type FleetUnitStatusSink = {
+  calls?: { action: FleetUnitStatusAction; kind: string; id: string; body: string; contentType: string | null }[]
+}
+
+async function anotarCambioDeEstado(
+  sink: FleetUnitStatusSink | undefined,
+  action: FleetUnitStatusAction,
+  params: Record<string, string | readonly string[] | undefined>,
+  request: Request,
+) {
+  // El cuerpo crudo: la reactivación no manda ninguno, y un objeto vacío se notaría.
+  const body = await request.text()
+  if (sink) {
+    sink.calls = [
+      ...(sink.calls ?? []),
+      { action, kind: String(params.kind), id: String(params.id), body, contentType: request.headers.get('content-type') },
+    ]
+  }
+  return body
+}
+
+/**
+ * Dar de baja o reactivar: responde la unidad dada o, sin ella, la del tipo de la URL en el estado
+ * pedido, y guarda cada pedido.
+ */
+export function changeFleetUnitStatusCapture(
+  action: FleetUnitStatusAction,
+  sink: FleetUnitStatusSink,
+  response?: FleetUnitDetailResponse,
+  ms = 0,
+) {
+  sink.calls = []
+  return http.post(`${API}/fleet-units/:kind/:id/${action}`, async ({ params, request }) => {
+    const body = await anotarCambioDeEstado(sink, action, params, request)
+    if (ms) await delay(ms)
+    const base = { ...fakeFleetUnitDetailOfKind(params.kind as FleetUnitKind), id: Number(params.id) }
+    return HttpResponse.json(
+      response ??
+        fakeFleetUnitDetail(
+          action === 'deactivate'
+            ? {
+                ...base,
+                isActive: false,
+                deactivationReason: (JSON.parse(body) as { reason: string }).reason,
+                deactivatedAt: '2026-12-11T15:00:00Z',
+                deactivatedBy: MODIFICADOR,
+              }
+            : base,
+        ),
+    )
+  })
+}
+
+/** Un error de dar de baja o de reactivar, con el detail que mandaría el servidor. */
+export function changeFleetUnitStatusProblem(
+  action: FleetUnitStatusAction,
+  code: string,
+  status: number,
+  detail: string,
+  sink?: FleetUnitStatusSink,
+  ms = 0,
+) {
+  if (sink) sink.calls = []
+  return http.post(`${API}/fleet-units/:kind/:id/${action}`, async ({ params, request }) => {
+    await anotarCambioDeEstado(sink, action, params, request)
+    if (ms) await delay(ms)
+    return problema(code, status, detail)
+  })
+}
+
+export function changeFleetUnitStatusNetworkError(action: FleetUnitStatusAction) {
+  return http.post(`${API}/fleet-units/:kind/:id/${action}`, () => HttpResponse.error())
+}

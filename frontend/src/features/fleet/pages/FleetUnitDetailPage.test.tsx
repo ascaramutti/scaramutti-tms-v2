@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Pencil, Truck } from 'lucide-react'
+import { Pencil, Power, Truck } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -123,6 +123,10 @@ function filaDelTitulo(isActive: boolean, hasOfficialPlate: boolean) {
         <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
         Editar
       </Link>
+      <Button variant={isActive ? 'danger' : 'success'}>
+        <Power className="mr-2 h-4 w-4" aria-hidden="true" />
+        x
+      </Button>
     </div>
   )
 }
@@ -321,7 +325,7 @@ describe('FleetUnitDetailPage', () => {
     it('Sin placa oficial va antes del estado, como en la lista', async () => {
       await abrir(fakeFleetUnitDetail({ plate: 'ZQAAAA', hasOfficialPlate: false }))
       const insignias = Array.from((titulo().parentElement as HTMLElement).children)
-        .slice(1, -1)
+        .slice(1, -2)
         .map((insignia) => insignia.textContent)
       expect(insignias).toEqual(['Sin placa oficial', 'Activa'])
     })
@@ -450,11 +454,13 @@ describe('FleetUnitDetailPage', () => {
     })
 
     it.each(CARGOS.flatMap((role) => VARIANTES.map((v) => [role, ...v] as const)))(
-      'los cuatro ven Editar, también en una de baja; fuera de él, no ofrece escribir: ningún botón ni enlace más (%s, %s, activa: %s, con placa oficial: %s, con viajes: %s, datos: %s)',
+      'los cuatro ven Editar, también en una de baja, y Dar de baja o Reactivar según el estado; fuera de ellos, no ofrece escribir: ningún botón ni enlace más (%s, %s, activa: %s, con placa oficial: %s, con viajes: %s, datos: %s)',
       async (role, kind, isActive, hasOfficialPlate, conViajes, registro) => {
         const unidad = variante(kind, isActive, hasOfficialPlate, conViajes, registro)
         await abrir(unidad, { role })
-        expect(screen.queryAllByRole('button')).toEqual([])
+        expect(screen.getAllByRole('button').map((boton) => boton.textContent)).toEqual([
+          isActive ? 'Dar de baja' : 'Reactivar',
+        ])
         const viajesConEnlace =
           !conViajes || kind === 'ESCORT' || role === 'finance_manager' ? [] : VIAJES.map((viaje) => viaje.code)
         expect(screen.getAllByRole('link').map((enlace) => enlace.textContent)).toEqual([
@@ -727,7 +733,7 @@ describe('FleetUnitDetailPage', () => {
     })
 
     it.each(VARIANTES)(
-      `las insignias van al lado del título, con el tono de la lista, y Editar al final de la fila ${NOMBRE}`,
+      `las insignias van al lado del título, con el tono de la lista, y Editar al final de la fila, con la baja o la reactivación a su lado ${NOMBRE}`,
       async (kind, isActive, hasOfficialPlate, conViajes, registro) => {
         await abrir(variante(kind, isActive, hasOfficialPlate, conViajes, registro))
         expect(estructura(titulo().parentElement as HTMLElement)).toEqual(
