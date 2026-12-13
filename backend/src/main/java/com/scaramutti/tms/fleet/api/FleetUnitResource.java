@@ -54,8 +54,7 @@ public class FleetUnitResource {
 
     @GET
     @Path("/{kind}/{id}")
-    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager", "warehouse_keeper",
-        "dispatcher", "sales"})
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
     public RestResponse<FleetUnitDetailResponse> getFleetUnit(
         @PathParam("kind") FleetUnitKind kind,
         @PathParam("id")   Integer id
