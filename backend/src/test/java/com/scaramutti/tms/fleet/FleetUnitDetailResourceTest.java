@@ -28,6 +28,7 @@ import static com.scaramutti.tms.support.TestAuth.fabricateAccessToken;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -323,7 +324,7 @@ class FleetUnitDetailResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"warehouse_keeper", "finance_manager"})
+    @ValueSource(strings = {"finance_manager"})
     void getFleetUnit_aRoleThatDoesNotOpenTrips_seesOnlyTheIdCodeAndStatusOfATrip(String role) {
         int tractor = fixtures.seedTractor("ZF0216", null, null, null, null);
         Trip trip = createTrip();
@@ -378,8 +379,8 @@ class FleetUnitDetailResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"driver", "escort", "assistant", "operator"})
-    void getFleetUnit_aRoleOutsideTheSeven_returns403_beforeThe404(String role) {
+    @ValueSource(strings = {"driver", "escort", "assistant", "operator", "warehouse_keeper", "dispatcher", "sales"})
+    void getFleetUnit_aRoleOutsideTheFour_returns403_beforeThe404(String role) {
         String token = fabricateAccessToken("ztestfleet" + role, role);
         given().header("Authorization", "Bearer " + token).when().get("/fleet-units/TRACTOR/" + Integer.MAX_VALUE)
             .then().statusCode(403).body("code", equalTo("COM-003"));
@@ -388,9 +389,21 @@ class FleetUnitDetailResourceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"admin", "general_manager", "operations_manager", "finance_manager", "warehouse_keeper",
-        "dispatcher", "sales"})
-    void getFleetUnit_eachOfTheSevenRoles_returns200(String role) {
+    @ValueSource(strings = {"warehouse_keeper", "dispatcher", "sales"})
+    void getFleetUnit_aRoleThatReadsTheListButNotTheDetail_returns403_onAUnitThatExists(String role) {
+        int trailer = fixtures.seedTrailer("ZF0931", "MODULAR", null, null);
+        String token = fabricateAccessToken("ztestfleet" + role, role);
+        given().header("Authorization", "Bearer " + token).when().get("/fleet-units/TRAILER/" + trailer)
+            .then().statusCode(403).body("code", equalTo("COM-003"));
+        given().header("Authorization", "Bearer " + token).when().head("/fleet-units/TRAILER/" + trailer)
+            .then().statusCode(403);
+        given().header("Authorization", "Bearer " + token).queryParam("kind", "TRAILER").when().get("/fleet-units")
+            .then().statusCode(200).body("id", hasItem(trailer));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "general_manager", "operations_manager", "finance_manager"})
+    void getFleetUnit_eachOfTheFourRoles_returns200(String role) {
         int trailer = fixtures.seedTrailer("ZF0218", "MODULAR", null, null);
         given().header("Authorization", "Bearer " + fabricateAccessToken("ztestfleet" + role, role))
             .when().get("/fleet-units/TRAILER/" + trailer).then().statusCode(200).body("id", equalTo(trailer));

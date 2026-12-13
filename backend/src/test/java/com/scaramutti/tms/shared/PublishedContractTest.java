@@ -435,6 +435,21 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_declaresWhoReadsTheDetailOfAFleetUnit_narrowerThanTheList() {
+        JsonPath contract = publishedContract();
+        String get = "paths.'/fleet-units/{kind}/{id}'.get.";
+        String list = "paths.'/fleet-units'.get.";
+        assertEquals("getFleetUnit", contract.getString(get + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(get + "'x-required-roles'"));
+        assertEquals("#/components/responses/Forbidden", contract.getString(get + "responses.'403'.$ref"));
+        assertEquals("listFleetUnits", contract.getString(list + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager", "warehouse_keeper",
+                "dispatcher", "sales"),
+            contract.getList(list + "'x-required-roles'"));
+    }
+
+    @Test
     void publishedContract_declaresWhoCreatesAFleetUnit() {
         JsonPath contract = publishedContract();
         String post = "paths.'/fleet-units'.post.";
