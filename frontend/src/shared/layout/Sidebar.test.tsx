@@ -1,6 +1,7 @@
 import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
+  FLEET_BASE,
   OPERATIONS_BASE,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -456,13 +457,13 @@ describe('Sidebar - padrón de trabajadores', () => {
   )
 
   /** Se afirma la lista entera del grupo y no solo el ítem: finanzas no ve Clientes. */
-  it('finance_manager ve Administración con Trabajadores y Usuarios, sin Clientes', async () => {
+  it('finance_manager ve Administración con Trabajadores, Usuarios y Flota, sin Clientes', async () => {
     renderSidebarAs('finance_manager')
     await esperarLaSesion('finance_manager')
 
     const grupo = screen.getByRole('list', { name: /^administración$/i })
     const enlaces = within(grupo).getAllByRole('link').map((enlace) => enlace.textContent)
-    expect(enlaces).toEqual(['Trabajadores', 'Usuarios'])
+    expect(enlaces).toEqual(['Trabajadores', 'Usuarios', 'Flota'])
   })
 
   it('warehouse_keeper no ve el grupo Administración', async () => {
@@ -471,13 +472,13 @@ describe('Sidebar - padrón de trabajadores', () => {
     expect(screen.queryByText(/^administración$/i)).not.toBeInTheDocument()
   })
 
-  it('Clientes, Trabajadores y Usuarios van en ese orden, en el mismo grupo', async () => {
+  it('Clientes, Trabajadores, Usuarios y Flota van en ese orden, en el mismo grupo', async () => {
     renderSidebarAs('admin')
     await esperarLaSesion('admin')
 
     const grupo = screen.getByRole('list', { name: /^administración$/i })
     const enlaces = within(grupo).getAllByRole('link').map((enlace) => enlace.textContent)
-    expect(enlaces).toEqual(['Clientes', 'Trabajadores', 'Usuarios'])
+    expect(enlaces).toEqual(['Clientes', 'Trabajadores', 'Usuarios', 'Flota'])
   })
 
   it('estando en la búsqueda, Trabajadores queda marcado como la página actual', async () => {
@@ -556,5 +557,53 @@ describe('Sidebar - Usuarios', () => {
     expect(enlace.querySelector('svg.lucide-user-cog')).not.toBeNull()
     expect(enlace.querySelector('svg.lucide-users')).toBeNull()
     expect(enlace.querySelector('svg.lucide-id-card')).toBeNull()
+  })
+})
+
+describe('Sidebar - Flota', () => {
+  beforeEach(() => {
+    tokenStorage.clear()
+  })
+
+  async function esperarLaSesion(role: UserRole) {
+    await waitFor(() => {
+      expect(screen.getByText(new RegExp(`usuario ${role}`, 'i'))).toBeInTheDocument()
+    })
+  }
+
+  it.each(['admin', 'general_manager', 'operations_manager', 'finance_manager'] as const)(
+    '%s ve Flota como enlace a la lista',
+    async (role) => {
+      renderSidebarAs(role)
+      await esperarLaSesion(role)
+      expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('href', FLEET_BASE)
+    },
+  )
+
+  it.each(['warehouse_keeper', 'sales', 'dispatcher'] as const)('%s no ve Flota', async (role) => {
+    renderSidebarAs(role)
+    await esperarLaSesion(role)
+    expect(screen.queryByRole('link', { name: /^flota$/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/^administración$/i)).not.toBeInTheDocument()
+  })
+
+  it('estando en la lista, Flota queda marcado y Usuarios no', async () => {
+    renderSidebarAs('admin', FLEET_BASE)
+    await esperarLaSesion('admin')
+    expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: /^usuarios$/i })).not.toHaveAttribute('aria-current')
+  })
+
+  it('debajo de la lista, Flota sigue marcado', async () => {
+    renderSidebarAs('admin', `${FLEET_BASE}/tractos/7`)
+    await esperarLaSesion('admin')
+    expect(screen.getByRole('link', { name: /^flota$/i })).toHaveAttribute('aria-current', 'page')
+  })
+
+  /** La marca de la barra también es un camión: se busca dentro del enlace. */
+  it('Flota lleva el ícono del camión', async () => {
+    renderSidebarAs('admin')
+    await esperarLaSesion('admin')
+    expect(screen.getByRole('link', { name: /^flota$/i }).querySelector('svg.lucide-truck')).not.toBeNull()
   })
 })

@@ -1,6 +1,8 @@
 import {
   CHANGE_PASSWORD_PATH,
   CLIENTS_BASE,
+  FLEET_BASE,
+  fleetUnitCreatePath,
   LOGIN_PATH,
   QUOTATIONS_BASE,
   USERS_BASE,
@@ -13,6 +15,7 @@ import { ProtectedRoute } from './shared/auth/ProtectedRoute'
 import { RequireNumericId } from './shared/auth/RequireNumericId'
 import {
   CLIENT_EDIT_ROLES,
+  FLEET_MAINTENANCE_ROLES,
   OPERATIONS_ROLES,
   QUOTATION_ROLES,
   SERVICE_PRICE_WRITE_ROLES,
@@ -37,6 +40,11 @@ import { WorkerEditPage } from './features/workers/pages/WorkerEditPage'
 import { UsersListPage } from './features/users/pages/UsersListPage'
 import { UserAccountDetailPage } from './features/users/pages/UserAccountDetailPage'
 import { UserCreatePage } from './features/users/pages/UserCreatePage'
+import { FleetListPage } from './features/fleet/pages/FleetListPage'
+import { FleetUnitCreatePage } from './features/fleet/pages/FleetUnitCreatePage'
+import { FleetUnitDetailPage } from './features/fleet/pages/FleetUnitDetailPage'
+import { FleetUnitEditPage } from './features/fleet/pages/FleetUnitEditPage'
+import { RequireFleetUnitKind } from './features/fleet/RequireFleetUnitKind'
 import { CotizacionWizardPage } from './features/quotations/pages/CotizacionWizardPage'
 import { StockListPage } from './features/warehouse/pages/StockListPage'
 import { ProductDetailPage } from './features/warehouse/pages/ProductDetailPage'
@@ -213,6 +221,46 @@ export const routes: RouteObject[] = [
               <UserAccountDetailPage />
             </ProtectedRoute>
           </RequireNumericId>
+        ),
+      },
+      {
+        path: FLEET_BASE,
+        element: (
+          <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+            <FleetListPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: fleetUnitCreatePath(),
+        element: (
+          <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+            <FleetUnitCreatePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: `${FLEET_BASE}/:tipo/:id`,
+        element: (
+          <RequireFleetUnitKind>
+            <RequireNumericId>
+              <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+                <FleetUnitDetailPage />
+              </ProtectedRoute>
+            </RequireNumericId>
+          </RequireFleetUnitKind>
+        ),
+      },
+      {
+        path: `${FLEET_BASE}/:tipo/:id/editar`,
+        element: (
+          <RequireFleetUnitKind>
+            <RequireNumericId>
+              <ProtectedRoute allowedRoles={FLEET_MAINTENANCE_ROLES} moduleName="Flota">
+                <FleetUnitEditPage />
+              </ProtectedRoute>
+            </RequireNumericId>
+          </RequireFleetUnitKind>
         ),
       },
       // Módulo Almacén, con su propia raíz. Hasta la mudanza de 2026-09 colgaba

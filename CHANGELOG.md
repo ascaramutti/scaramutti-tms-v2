@@ -9,6 +9,100 @@ major. Cada sección se escribe desde los commits convencionales del rango
 Las versiones anteriores a 2.5.0 se etiquetaron sin este archivo; su resumen sale del mensaje de
 cada tag anotado.
 
+## [2.12.0] - 2026-12-18
+
+La flota se mantiene desde la aplicación: la lista de tractos, carretas y vehículos escolta con
+búsqueda por palabras, la ficha de cada unidad, el alta, la edición, la baja con su motivo y la
+reactivación. Un viaje con un tracto o una carreta de baja queda marcado para reasignar, y un retiro
+de almacén se sigue pudiendo editar aunque su unidad o quien lo recibió ya estén de baja: PRs #335,
+#341 a #351 y #354 a #359, más cuatro actualizaciones de dependencias (#303, #305, #306 y #334). Dos
+migraciones, V020 y V021, que solo agregan: ninguna borra una columna ni un dato ya cargado. Volver
+a 2.11.0 es cambiar las imágenes del backend y del frontend, con Flyway ignorando las migraciones
+futuras; lo cargado con esta versión queda en la base. El contrato suma las operaciones de escritura
+de `/fleet-units` y la ficha de una unidad, y las marcas del tracto y de la carreta en el detalle de
+un viaje.
+
+### Added
+
+- Migración V020: `tractors`, `trailers` y `escort_vehicles` suman quién cargó y quién cambió cada
+  unidad, los datos de la baja (motivo, cuándo y quién), una descripción libre y, en las carretas,
+  la marca. Fija la forma de la placa (seis letras o números en mayúsculas) y su unicidad entre las
+  tres tablas, con un disparador que toma un bloqueo por placa; crea `fleet_unit_audit_logs`, el
+  rastro de la flota, y siembra el catálogo de disponibilidad donde falta. Ninguna fila ya cargada
+  cambia; si una no cumple una regla, la migración aborta (#341).
+- Migración V021: cada carreta lleva una familia de una lista cerrada de seis (`PLATAFORMA`,
+  `PLATAFORMA_EXTENSIBLE`, `PLATAFORMA_CONTAINERA`, `CAMABAJA`, `CAMACUNA` y `MODULAR`), y lo que el
+  tipo decía de más pasa a la descripción. La columna `type` queda con su texto, ahora opcional. Un
+  tipo escrito que no tiene fila en la tabla de conversión aborta la migración y lo nombra (#342).
+  Las dos migraciones toman sus tablas en exclusivo sin hacer cola, reintentan hasta 30 segundos y,
+  si no lo logran, fallan sin aplicar nada.
+- `GET /fleet-units` acepta `q`, de 3 a 200 caracteres: cada palabra tiene que estar en la placa,
+  la familia, la descripción, la marca o el modelo, sin distinguir mayúsculas, tildes ni guiones;
+  `con`, `de` e `y` se ignoran. Cada unidad suma la descripción, el año, la familia y la marca de la
+  carreta, y si su placa es oficial: una placa sin ningún dígito es el código de una unidad que
+  todavía no la tiene. La respuesta sale sin caché (#343).
+- `GET /fleet-units/{kind}/{id}`: la ficha de una unidad, con sus datos, la baja con su motivo y su
+  fecha, quién la creó, la modificó y la dio de baja, y los viajes pendientes de inicio o en ruta
+  que la tienen, del viaje o de un refuerzo, solo con id, código y estado. Una unidad que no existe
+  responde `404 FLT-001`; un tipo o un id mal formados, 404 sin cuerpo (#344).
+- `POST /fleet-units`: el alta de un tracto, una carreta o una escolta. La placa se normaliza (sin
+  espacios ni guiones, en mayúsculas), pide al menos un dígito y no se repite en ningún tipo
+  (`409 FLT-002`); cada tipo acepta solo sus campos y la familia sale de la lista cerrada
+  (`400 FLT-005`). Si otra operación escribe la misma placa y no termina dentro del tope, responde
+  `409 FLT-007` (#345).
+- `PUT /fleet-units/{kind}/{id}`: la edición reemplaza los datos de la unidad y valida como el alta.
+  Cambiar la placa exige un motivo de al menos 3 caracteres (`400 FLT-003`); una unidad sin placa
+  oficial se edita con su código. Deja una fila en el rastro por dato que cambió; sin cambios no
+  escribe (#346).
+- `POST /fleet-units/{kind}/{id}/deactivate`, con un motivo de al menos 3 caracteres
+  (`400 FLT-004`), y `POST /fleet-units/{kind}/{id}/reactivate`, sin cuerpo. La baja se permite con
+  viajes en curso, que la respuesta trae; repetir cualquiera de las dos responde 200 sin cambios.
+  Una unidad de baja sale de la lista de activas y deja de aceptarse en viajes y retiros nuevos; al
+  reactivarla, vuelve (#347, #348).
+- El alta, la edición, la baja y la reactivación son de `admin`, `general_manager`,
+  `operations_manager` y `finance_manager`; firman la unidad y dejan su fila en el rastro (#345 a
+  #348).
+- Un viaje pendiente de inicio o en ruta queda marcado para reasignar cuando su tracto o su carreta
+  están de baja, también los de un refuerzo, como ya pasaba con el conductor. El detalle suma
+  `tractorNeedsReassignment` y `trailerNeedsReassignment`, en el viaje y en cada refuerzo. Cuenta
+  solo la baja, no la disponibilidad, y al reactivar la unidad la marca se apaga (#349).
+- Las pantallas de Flota, en Administración después de Usuarios, para los mismos cuatro cargos: la
+  lista en `/flota`, con la búsqueda y los filtros por tipo y por estado (#351); la ficha en
+  `/flota/:tipo/:id` (#354); "Nueva unidad" en `/flota/nueva` (#355); la edición en
+  `/flota/:tipo/:id/editar`, que pide el motivo solo si la placa cambia (#356); y "Dar de baja" o
+  "Reactivar" en la ficha, con el motivo y los viajes en curso a la vista (#357).
+- El detalle del viaje muestra "De baja" debajo de la placa del tracto o de la carreta que el
+  servidor marca, y "Tracto de baja" o "Carreta de baja" en cada refuerzo (#358).
+
+### Changed
+
+- El catálogo de flota pasa a un paquete propio del backend, `fleet`, sin cambiar ninguna
+  respuesta, validación ni permiso (#335).
+- El combo de unidades de los formularios de viajes y de retiros deja de guardar la flota cinco
+  minutos: cada formulario vuelve a pedirla, para no ofrecer una unidad que otro dio de baja (#351).
+- Las entidades de tractos, carretas y escoltas actualizan solo las columnas que cambian (#345).
+- `app.fleet.lock-timeout-ms`, en 300 ms, es el tope de espera de las escrituras de flota (#345).
+- Dependencias: `@hookform/resolvers` de 5.9.1 a 7.0.8 (#305), `happy-dom` de 20.14.5 a 21.0.4
+  (#306), 19 actualizaciones menores y de parche del frontend (#334) y `jacoco-maven-plugin` de
+  0.8.15 a 0.8.16 (#303).
+
+### Fixed
+
+- Editar un retiro de almacén exigía que su unidad de flota y quien lo recibió siguieran activos
+  aunque no cambiaran, así que una baja congelaba los retiros que ya los tenían. Ahora se exige
+  activo solo lo que cambia; cambiar a una unidad o a un trabajador de baja sigue respondiendo
+  `400 WH-004` (#350).
+
+### Security
+
+- La ficha de una unidad queda para `admin`, `general_manager`, `operations_manager` y
+  `finance_manager`. `warehouse_keeper`, `dispatcher` y `sales` reciben `403 COM-003`, también sobre
+  una unidad que no existe o una ruta mal formada, y siguen leyendo la lista, que usan los combos de
+  viajes y de retiros (#359).
+- Las cuatro escrituras de flota releen de la base el cargo de quien escribe antes de aplicar el
+  cambio (#345 a #348).
+- El rechazo de una placa repetida no nombra la placa ni la unidad que ya la tiene (#341, #345).
+
 ## [2.11.0] - 2026-11-23
 
 Las cuentas del sistema se administran desde la aplicación: la lista, el detalle, el alta con el

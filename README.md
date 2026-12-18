@@ -1,6 +1,6 @@
 # Scaramutti TMS
 
-Sistema de gestión para Transportes Scaramutti S.A.C. Cubre la operación de servicios de transporte, la emisión de cotizaciones comerciales, el control de almacén (entradas, retiros, stock y reportes) y la administración del maestro de clientes, del padrón de trabajadores y de las cuentas con las que cada uno entra al sistema.
+Sistema de gestión para Transportes Scaramutti S.A.C. Cubre la operación de servicios de transporte, la emisión de cotizaciones comerciales, el control de almacén (entradas, retiros, stock y reportes) y la administración del maestro de clientes, del padrón de trabajadores, de las cuentas con las que cada uno entra al sistema y de la flota (tractos, carretas y vehículos escolta).
 
 ## Stack
 
@@ -29,7 +29,7 @@ scaramutti-tms-v2/
 └── README.md
 ```
 
-Módulos del backend (vertical por dominio): `auth`, `clients`, `quotations`, `operations` (operaciones), `catalogs`, `cargotypes`, `settings`, `warehouse` (almacén), `workers` (trabajadores), `users` (cuentas del sistema), `sharedcatalogs` (catálogos compartidos read-only) y `shared` (infra transversal).
+Módulos del backend (vertical por dominio): `auth`, `clients`, `quotations`, `operations` (operaciones), `catalogs`, `cargotypes`, `settings`, `warehouse` (almacén), `workers` (trabajadores), `users` (cuentas del sistema), `fleet` (flota), `sharedcatalogs` (catálogos compartidos read-only) y `shared` (infra transversal).
 
 ## Requisitos
 
@@ -46,7 +46,7 @@ Módulos del backend (vertical por dominio): `auth`, `clients`, `quotations`, `o
 docker compose up -d
 ```
 
-Levanta PostgreSQL 16 vacío en `localhost:5432`. El schema NO se aplica a mano: lo crea Flyway al arrancar el backend (paso 2), ejecutando la cadena de `backend/src/main/resources/db/migration/` (`V001` = baseline con los schemas `public` y `cotizaciones`; `V002+` agrega `almacen`, `V007+` agrega `operaciones`, `V010` amplía `public` para el padrón de trabajadores, `V011` completa sus datos, `V012` hace que el rol de cada cuenta siga el cargo de su trabajador, `V013` borra las columnas que repetían el cargo, `V014` borra las tablas de viajes de la v1, `V015` da al apellido paterno y al materno una columna propia a cada uno, `V016` da a cada cuenta la versión de sus sesiones, `V017` registra quién creó y quién cambió cada cuenta y suma el rastro de sus cambios, `V018` exige el nombre de usuario en minúsculas y `V019` borra la columna que guardaba el apellido entero). Reglas de la cadena en el `README.md` de esa carpeta.
+Levanta PostgreSQL 16 vacío en `localhost:5432`. El schema NO se aplica a mano: lo crea Flyway al arrancar el backend (paso 2), ejecutando la cadena de `backend/src/main/resources/db/migration/` (`V001` = baseline con los schemas `public` y `cotizaciones`; `V002+` agrega `almacen`, `V007+` agrega `operaciones`, `V010` amplía `public` para el padrón de trabajadores, `V011` completa sus datos, `V012` hace que el rol de cada cuenta siga el cargo de su trabajador, `V013` borra las columnas que repetían el cargo, `V014` borra las tablas de viajes de la v1, `V015` da al apellido paterno y al materno una columna propia a cada uno, `V016` da a cada cuenta la versión de sus sesiones, `V017` registra quién creó y quién cambió cada cuenta y suma el rastro de sus cambios, `V018` exige el nombre de usuario en minúsculas, `V019` borra la columna que guardaba el apellido entero, `V020` prepara las tablas de tractos, carretas y vehículos escolta para su mantenimiento, con quién cargó y quién cambió cada unidad, la baja con su motivo, la forma de la placa, su unicidad entre las tres tablas y el rastro de sus cambios, y `V021` guarda la familia de cada carreta en una lista cerrada). Reglas de la cadena en el `README.md` de esa carpeta.
 
 Credenciales locales (definidas en `docker-compose.yml`):
 - DB: `scaramutti_tms_dev`
@@ -102,7 +102,7 @@ npm ci        # instala exactamente el lockfile
 npm run dev
 ```
 
-Levanta Vite en `http://localhost:5173`. La aplicación se sirve desde la raíz del dominio: `/` lleva al login o a la pantalla principal del rol, y los módulos viven en `/operaciones`, `/almacen`, `/cotizaciones`, `/clientes`, `/trabajadores` y `/usuarios`, en el orden del menú.
+Levanta Vite en `http://localhost:5173`. La aplicación se sirve desde la raíz del dominio: `/` lleva al login o a la pantalla principal del rol, y los módulos viven en `/operaciones`, `/almacen`, `/cotizaciones`, `/clientes`, `/trabajadores`, `/usuarios` y `/flota`, en el orden del menú.
 
 ## Comandos útiles
 

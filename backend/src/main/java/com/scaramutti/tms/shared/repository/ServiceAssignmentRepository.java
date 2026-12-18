@@ -51,7 +51,9 @@ public class ServiceAssignmentRepository implements PanacheRepositoryBase<Servic
         "SELECT a.id, a.driver_id, " + WorkerRepository.fullNameExpression("w") + " AS driver_name, "
             + "a.tractor_id, tra.plate AS tractor_plate, a.trailer_id, tri.plate AS trailer_plate, "
             + "a.reason, a.assigned_by, a.assigned_at, "
-            + ServiceRepository.driverNeedsReassignment("s", "d", "w", "drole") + " AS driver_needs_reassignment "
+            + ServiceRepository.driverNeedsReassignment("s", "d", "w", "drole") + " AS driver_needs_reassignment, "
+            + ServiceRepository.fleetUnitNeedsReassignment("s", "tra") + " AS tractor_needs_reassignment, "
+            + ServiceRepository.fleetUnitNeedsReassignment("s", "tri") + " AS trailer_needs_reassignment "
             + "FROM operaciones.service_assignments a "
             + "JOIN operaciones.services s ON s.id = a.service_id "
             + "LEFT JOIN public.drivers d ON d.id = a.driver_id "
@@ -132,7 +134,7 @@ public class ServiceAssignmentRepository implements PanacheRepositoryBase<Servic
             // NO se castea directo: segun la version del driver la misma columna llega como
             // Instant, Timestamp u OffsetDateTime. Mismo helper que el listado de viajes.
             DateUtils.toOffsetDateTime(row.get(9)),
-            (Boolean) row.get(10));
+            (Boolean) row.get(10), (Boolean) row.get(11), (Boolean) row.get(12));
     }
 
     /**
@@ -271,6 +273,8 @@ public class ServiceAssignmentRepository implements PanacheRepositoryBase<Servic
         String reason,
         Integer assignedBy,
         OffsetDateTime assignedAt,
-        boolean driverNeedsReassignment
+        boolean driverNeedsReassignment,
+        boolean tractorNeedsReassignment,
+        boolean trailerNeedsReassignment
     ) {}
 }

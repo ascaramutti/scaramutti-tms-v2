@@ -131,6 +131,22 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_requiresTheUnitFlagsInTheTripDetailAndInEachReinforcement_notInTheList() {
+        JsonPath contract = publishedContract();
+
+        for (String schema : List.of("ServiceDetailResponse", "ServiceAdditionalResourceResponse")) {
+            for (String flag : List.of("tractorNeedsReassignment", "trailerNeedsReassignment")) {
+                String at = "components.schemas." + schema + ".";
+                assertTrue(contract.getList(at + "required").contains(flag), schema + " no exige " + flag);
+                assertEquals("boolean", contract.getString(at + "properties." + flag + ".type"), schema + "." + flag);
+            }
+        }
+        assertEquals(List.of("needsReassignment"),
+            contract.getMap("components.schemas.ServiceSummaryResponse.properties").keySet().stream()
+                .map(Object::toString).filter(property -> property.endsWith("eedsReassignment")).toList());
+    }
+
+    @Test
     void publishedContract_keepsEachOperationUnderItsOwnPath() {
         given()
             // el documento se sirve en la RAIZ, fuera del prefijo de la API y de su filtro de auth
@@ -416,6 +432,83 @@ class PublishedContractTest {
         assertEquals("string", contract.getString(worker + "allOf[1].properties.firstName.type"));
         assertEquals("string", contract.getString(worker + "allOf[1].properties.paternalLastName.type"));
         assertEquals(List.of("string", "null"), contract.getList(worker + "allOf[1].properties.maternalLastName.type"));
+    }
+
+    @Test
+    void publishedContract_declaresWhoReadsTheDetailOfAFleetUnit_narrowerThanTheList() {
+        JsonPath contract = publishedContract();
+        String get = "paths.'/fleet-units/{kind}/{id}'.get.";
+        String list = "paths.'/fleet-units'.get.";
+        assertEquals("getFleetUnit", contract.getString(get + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(get + "'x-required-roles'"));
+        assertEquals("#/components/responses/Forbidden", contract.getString(get + "responses.'403'.$ref"));
+        assertEquals("listFleetUnits", contract.getString(list + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager", "warehouse_keeper",
+                "dispatcher", "sales"),
+            contract.getList(list + "'x-required-roles'"));
+    }
+
+    @Test
+    void publishedContract_declaresWhoCreatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String post = "paths.'/fleet-units'.post.";
+        assertEquals("createFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+    }
+
+    @Test
+    void publishedContract_declaresWhoUpdatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String put = "paths.'/fleet-units/{kind}/{id}'.put.";
+        assertEquals("updateFleetUnit", contract.getString(put + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(put + "'x-required-roles'"));
+        assertEquals(List.of("plate"), contract.getList("components.schemas.FleetUnitUpdateRequest.required"));
+    }
+
+    /** El motivo no va en {@code required}: sin el, la baja responde con su codigo y no como cuerpo invalido. */
+    @Test
+    void publishedContract_declaresWhoDeactivatesAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String post = "paths.'/fleet-units/{kind}/{id}/deactivate'.post.";
+        assertEquals("deactivateFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+        assertEquals(true, contract.getBoolean(post + "requestBody.required"));
+        assertThat(contract.get("components.schemas.FleetUnitDeactivateRequest.required"), nullValue());
+        assertEquals(200, contract.getInt("components.schemas.FleetUnitDeactivateRequest.properties.reason.maxLength"));
+        assertEquals("#/components/responses/BadRequest", contract.getString(post + "responses.'400'.$ref"));
+        assertEquals("FLT-004", contract.getString("components.responses.BadRequest.content."
+            + "'application/problem+json'.examples.fleetDeactivationReasonRequired.value.code"));
+    }
+
+    @Test
+    void publishedContract_declaresWhoReactivatesAFleetUnit_withoutBody() {
+        JsonPath contract = publishedContract();
+        String path = "paths.'/fleet-units/{kind}/{id}/reactivate'.";
+        String post = path + "post.";
+        assertEquals("reactivateFleetUnit", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+        assertEquals(List.of("kind", "id"), contract.getList(path + "parameters.name"));
+        assertEquals("path|true|#/components/schemas/FleetUnitKind|path|true|integer|int32",
+            String.join("|", List.of("[0].in", "[0].required", "[0].schema.$ref", "[1].in", "[1].required",
+                    "[1].schema.type", "[1].schema.format").stream()
+                .map(field -> contract.getString(path + "parameters" + field)).toList()));
+        assertThat(contract.get(post + "requestBody"), nullValue());
+        assertEquals(Set.of("200", "401", "403", "404", "409"), contract.getMap(post + "responses").keySet());
+        assertEquals("#/components/schemas/FleetUnitDetailResponse",
+            contract.getString(post + "responses.'200'.content.'application/json'.schema.$ref"));
+        assertThat(contract.getString(post + "responses.'200'.headers.'Cache-Control'.description"),
+            containsString("no-store"));
+        assertThat(contract.getString(post + "responses.'200'.headers.Vary.description"),
+            containsString("Authorization"));
+        assertEquals(List.of("#/components/responses/Unauthorized", "#/components/responses/Forbidden",
+                "#/components/responses/NotFound", "#/components/responses/Conflict"),
+            List.of("401", "403", "404", "409").stream()
+                .map(status -> contract.getString(post + "responses.'" + status + "'.$ref")).toList());
     }
 
     /**

@@ -471,7 +471,9 @@ describe('ServiceDetailPage', () => {
               driver: { id: 8, fullName: 'Ana Ríos' },
               driverNeedsReassignment: false,
               tractor: { kind: 'TRACTOR', id: 4, plate: 'XYZ-987' },
+              tractorNeedsReassignment: false,
               trailer: null,
+              trailerNeedsReassignment: false,
               reason: 'Relevo por descanso reglamentario del conductor principal',
               assignedBy: { id: 2, username: 'jvega', fullName: 'Julia Vega' },
               assignedAt: '2026-08-24T02:00:00Z',
@@ -509,7 +511,9 @@ describe('ServiceDetailPage', () => {
               driver: { id: 8, fullName: 'Ana Ríos' },
               driverNeedsReassignment: false,
               tractor: { kind: 'TRACTOR', id: 4, plate: 'XYZ987' },
+              tractorNeedsReassignment: false,
               trailer: { kind: 'TRAILER', id: 5, plate: 'QWE456' },
+              trailerNeedsReassignment: false,
               reason: 'Cambio de unidad por desperfecto en ruta',
               assignedBy: { id: 2, username: 'jvega', fullName: 'Julia Vega' },
               assignedAt: '2026-08-24T02:00:00Z',
@@ -540,7 +544,9 @@ describe('ServiceDetailPage', () => {
               driver: null,
               driverNeedsReassignment: false,
               tractor: null,
+              tractorNeedsReassignment: false,
               trailer: null,
+              trailerNeedsReassignment: false,
               reason: 'Pedido sin recursos, que el servidor no debería producir',
               assignedBy: { id: 2, username: 'jvega', fullName: 'Julia Vega' },
               assignedAt: '2026-08-24T02:00:00Z',
@@ -729,6 +735,264 @@ describe('ServiceDetailPage', () => {
     await screen.findByText('SRV-0077')
 
     expect(within(conductorDe()).getByText(RAZON)).toBeVisible()
+  })
+
+  // ----- Tracto o carreta de baja -----
+  const TRACTO = { kind: 'TRACTOR' as const, id: 9, plate: 'ZT1234' }
+  const CARRETA = { kind: 'TRAILER' as const, id: 14, plate: 'ZC5678' }
+  const conUnidades = (overrides: Partial<ServiceDetailResponse> = {}) =>
+    fakeServiceDetail({
+      status: 'IN_PROGRESS',
+      driver: { id: 3, fullName: 'Juan Pérez' },
+      tractor: TRACTO,
+      trailer: CARRETA,
+      ...overrides,
+    })
+  // El valor de un campo de la ficha de recursos
+  const campoDe = (label: string) =>
+    within(cardOf('Recursos asignados')).getByText(label).parentElement?.querySelector(
+      'dd',
+    ) as HTMLElement
+
+  // Los dos estados en los que el servidor marca una unidad: pendiente de inicio es el más común
+  const ABIERTOS = ['PENDING_START', 'IN_PROGRESS'] as const
+
+  it.each(ABIERTOS)('con el tracto de baja en %s, la pastilla va debajo de su placa y no en la carreta', async (status) => {
+    server.use(serviceDetailOk(conUnidades({ status, tractorNeedsReassignment: true })))
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    const tracto = campoDe('Tracto')
+    const pastilla = within(tracto).getByText('De baja')
+    expect(pastilla.parentElement?.previousElementSibling).toBe(within(tracto).getByText('ZT1234'))
+    expect(pastilla.parentElement).toHaveClass('whitespace-nowrap')
+    // Se lee sin el color: ícono sin nombre propio junto al texto, a la vista y para el lector
+    expect(pastilla.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(pastilla.querySelectorAll(NAMED_IMAGE)).toHaveLength(0)
+    expect(pastilla).toBeVisible()
+    expect(pastilla.closest(`${HIDDEN_FROM_VIEW}, [aria-hidden="true"]`)).toBeNull()
+    // Dice el hecho: ni una acción que no existe ni el porqué del conductor
+    expect(tracto).toHaveTextContent(/^ZT1234De baja$/)
+    expect(within(campoDe('Carreta')).getByText('ZC5678')).toBeInTheDocument()
+    expect(within(campoDe('Carreta')).queryByText('De baja')).not.toBeInTheDocument()
+    expect(within(campoDe('Conductor')).queryByText('Reasignar conductor')).not.toBeInTheDocument()
+    expect(screen.queryByText(RAZON)).not.toBeInTheDocument()
+  })
+
+  it.each(ABIERTOS)('con la carreta de baja en %s, la pastilla va debajo de su placa y no en el tracto', async (status) => {
+    server.use(serviceDetailOk(conUnidades({ status, trailerNeedsReassignment: true })))
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    const carreta = campoDe('Carreta')
+    const pastilla = within(carreta).getByText('De baja')
+    expect(pastilla.parentElement?.previousElementSibling).toBe(within(carreta).getByText('ZC5678'))
+    expect(pastilla.parentElement).toHaveClass('whitespace-nowrap')
+    expect(carreta).toHaveTextContent(/^ZC5678De baja$/)
+    expect(within(campoDe('Tracto')).getByText('ZT1234')).toBeInTheDocument()
+    expect(within(campoDe('Tracto')).queryByText('De baja')).not.toBeInTheDocument()
+  })
+
+  it('el conductor, el tracto y la carreta marcados a la vez: cada uno con la suya', async () => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          driverNeedsReassignment: true,
+          tractorNeedsReassignment: true,
+          trailerNeedsReassignment: true,
+        }),
+      ),
+    )
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    expect(within(campoDe('Conductor')).getByText('Reasignar conductor')).toBeInTheDocument()
+    expect(within(campoDe('Conductor')).queryByText('De baja')).not.toBeInTheDocument()
+    expect(within(campoDe('Tracto')).getAllByText('De baja')).toHaveLength(1)
+    expect(within(campoDe('Carreta')).getAllByText('De baja')).toHaveLength(1)
+    // El porqué del conductor, una sola vez: no se repite junto a las unidades
+    expect(vecesQueDice(cardOf('Recursos asignados'))).toBe(1)
+  })
+
+  it('sin carreta, la celda sigue en el guion aunque el tracto esté de baja', async () => {
+    server.use(
+      serviceDetailOk(conUnidades({ trailer: null, tractorNeedsReassignment: true })),
+    )
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    expect(campoDe('Carreta').textContent).toBe('\u2014')
+    expect(within(campoDe('Tracto')).getByText('De baja')).toBeInTheDocument()
+  })
+
+  it.each(['COMPLETED', 'CANCELLED'] as const)(
+    'un viaje %s, que llega con las marcas en false, no muestra pastillas',
+    async (status) => {
+      server.use(
+        serviceDetailOk(
+          conUnidades({
+            status,
+            startDateTime: '2026-08-25T13:00:00Z',
+            endDateTime: '2026-08-26T13:00:00Z',
+            additionalResources: [
+              fakeAdditionalResource({
+                tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+                trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+              }),
+            ],
+          }),
+        ),
+      )
+      renderDetail()
+      await screen.findByText('SRV-0077')
+
+      expect(campoDe('Tracto')).toHaveTextContent(/^ZT1234$/)
+      expect(campoDe('Carreta')).toHaveTextContent(/^ZC5678$/)
+      const refuerzo = within(cardOf('Refuerzos')).getByRole('listitem')
+      expect(refuerzo).toHaveTextContent('Carreta ZK1357')
+      for (const texto of ['De baja', 'Tracto de baja', 'Carreta de baja', 'Reasignar conductor']) {
+        expect(screen.queryByText(texto)).not.toBeInTheDocument()
+      }
+    },
+  )
+
+  it.each(ABIERTOS)('en %s, marca solo el refuerzo cuyo tracto está de baja, y dice que es el tracto', async (status) => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          status,
+          additionalResources: [
+            fakeAdditionalResource({
+              id: 51,
+              tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+              tractorNeedsReassignment: true,
+              trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+            }),
+            fakeAdditionalResource({
+              id: 52,
+              driver: { id: 9, fullName: 'Luis Quispe' },
+              tractor: { kind: 'TRACTOR', id: 12, plate: 'ZR8642' },
+            }),
+          ],
+        }),
+      ),
+    )
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    const refuerzos = within(cardOf('Refuerzos')).getAllByRole('listitem')
+    const pastilla = within(refuerzos[0]).getByText('Tracto de baja')
+    // Debajo de la línea del refuerzo, sin partirse
+    expect(pastilla.parentElement?.previousElementSibling).toHaveTextContent(
+      'Ana Ríos Chávez · Tracto ZR2468 · Carreta ZK1357',
+    )
+    expect(pastilla.parentElement).toHaveClass('whitespace-nowrap')
+    expect(pastilla.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(refuerzos[0]).queryByText('Carreta de baja')).not.toBeInTheDocument()
+    expect(within(refuerzos[0]).queryByText('Reasignar conductor')).not.toBeInTheDocument()
+    expect(within(refuerzos[1]).queryByText('Tracto de baja')).not.toBeInTheDocument()
+    // La marca de un refuerzo no es la del viaje
+    expect(within(cardOf('Recursos asignados')).queryByText('De baja')).not.toBeInTheDocument()
+  })
+
+  it.each(ABIERTOS)('en %s, marca el refuerzo cuya carreta está de baja, aunque no traiga conductor', async (status) => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          status,
+          additionalResources: [
+            fakeAdditionalResource({
+              driver: null,
+              tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+              trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+              trailerNeedsReassignment: true,
+            }),
+          ],
+        }),
+      ),
+    )
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    const refuerzo = within(cardOf('Refuerzos')).getByRole('listitem')
+    const pastilla = within(refuerzo).getByText('Carreta de baja')
+    expect(pastilla.parentElement?.previousElementSibling).toHaveTextContent('Tracto ZR2468 · Carreta ZK1357')
+    expect(within(refuerzo).queryByText('Tracto de baja')).not.toBeInTheDocument()
+    expect(within(cardOf('Recursos asignados')).queryByText('De baja')).not.toBeInTheDocument()
+  })
+
+  it('las unidades de baja del viaje no se contagian a sus refuerzos', async () => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          tractorNeedsReassignment: true,
+          trailerNeedsReassignment: true,
+          additionalResources: [
+            fakeAdditionalResource({
+              tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+              trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+            }),
+          ],
+        }),
+      ),
+    )
+    renderDetail()
+    await screen.findByText('SRV-0077')
+
+    expect(within(campoDe('Tracto')).getByText('De baja')).toBeInTheDocument()
+    expect(within(campoDe('Carreta')).getByText('De baja')).toBeInTheDocument()
+    const refuerzos = cardOf('Refuerzos')
+    expect(within(refuerzos).getByText(/Tracto ZR2468 · Carreta ZK1357/)).toBeInTheDocument()
+    expect(within(refuerzos).queryByText('Tracto de baja')).not.toBeInTheDocument()
+    expect(within(refuerzos).queryByText('Carreta de baja')).not.toBeInTheDocument()
+  })
+
+  it('ventas, que ve el viaje sin operarlo, también ve qué unidad está de baja', async () => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          tractorNeedsReassignment: true,
+          additionalResources: [
+            fakeAdditionalResource({
+              tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+              trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+              trailerNeedsReassignment: true,
+            }),
+          ],
+        }),
+      ),
+    )
+    renderDetail({ role: 'sales' })
+    await screen.findByText('SRV-0077')
+
+    expect(within(campoDe('Tracto')).getByText('De baja')).toBeVisible()
+    expect(within(cardOf('Refuerzos')).getByText('Carreta de baja')).toBeVisible()
+  })
+
+  it('no tiene violaciones de accesibilidad con las tres pastillas y los refuerzos marcados', async () => {
+    server.use(
+      serviceDetailOk(
+        conUnidades({
+          driverNeedsReassignment: true,
+          tractorNeedsReassignment: true,
+          trailerNeedsReassignment: true,
+          additionalResources: [
+            fakeAdditionalResource({
+              tractor: { kind: 'TRACTOR', id: 11, plate: 'ZR2468' },
+              trailer: { kind: 'TRAILER', id: 15, plate: 'ZK1357' },
+              driverNeedsReassignment: true,
+              tractorNeedsReassignment: true,
+              trailerNeedsReassignment: true,
+            }),
+          ],
+        }),
+      ),
+    )
+    const { container } = renderDetail()
+    await screen.findByText('SRV-0077')
+
+    expect(within(cardOf('Refuerzos')).getByText('Carreta de baja')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   // ----- La bitácora, dentro de la pantalla -----

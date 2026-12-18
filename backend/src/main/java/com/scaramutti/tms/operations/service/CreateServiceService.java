@@ -96,7 +96,9 @@ public class CreateServiceService {
             null,
             false,
             null,
+            false,
             null,
+            false,
             // Los refuerzos solo se suman con el viaje YA en ruta, asi que uno recien creado no
             // puede tener ninguno. Lista vacia y no null: el contrato la declara obligatoria.
             List.of(),

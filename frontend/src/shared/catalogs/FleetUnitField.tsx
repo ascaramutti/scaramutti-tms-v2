@@ -59,9 +59,9 @@ function toOption(
 }
 
 /**
- * Selección de una unidad de flota (tracto, carreta o escolta). El contrato de
- * `/fleet-units` no acepta `q`: la flota se trae entera y este combobox filtra en
- * cliente por etiqueta, placa, marca o modelo. NO ofrece crear al vuelo: una unidad
+ * Selección de una unidad de flota (tracto, carreta o escolta). Sin `q`: la flota
+ * se trae entera y este combobox filtra en cliente por etiqueta, placa, marca o
+ * modelo. NO ofrece crear al vuelo: una unidad
  * se da de alta en el módulo de flota y no desde el formulario que la elige
  * (RN-WH9).
  * Componente controlado.

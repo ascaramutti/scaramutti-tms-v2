@@ -46,7 +46,7 @@ public class WarehouseTestData {
     public static final String PREFIX = "ZTEST_";
 
     /**
-     * Rango de placas que los tests reservan: {@code ZF00xx} (flota), {@code ZT0xxx} (retiros),
+     * Rango de placas que los tests reservan: {@code ZF0xxx} (flota), {@code ZT0xxx} (retiros),
      * {@code ZR00xx} (reportes) y {@code ZO00xx} (operaciones). Dos letras y cuatro dígitos, un
      * formato que ninguna placa real puede tener (las peruanas son tres letras y tres dígitos).
      *
@@ -54,6 +54,9 @@ public class WarehouseTestData {
      * las unidades que otra tiene vivas mientras corre.
      */
     private static final String TEST_PLATE_PATTERN = "^Z[FTRO][0-9]{4}$";
+
+    /** Por nombre y no por patron: uno de seis letras alcanzaria el codigo de una unidad real. */
+    private static final List<String> SIX_LETTER_TEST_PLATES = List.of("ZFQAAA", "ZFQAAB", "ZFQAAC");
 
     /** Nombres reales de {@code public.resource_statuses} (el catálogo de v1 tiene estas tres filas). */
     public static final String STATUS_AVAILABLE = "available";
@@ -114,8 +117,9 @@ public class WarehouseTestData {
 
     /**
      * Estado de recurso por nombre, get-or-create como {@link #dniDocumentTypeId()}:
-     * {@code public.resource_statuses} es una tabla de v1 sin seed en la BD virgen de CI. La
-     * flota y los conductores lo referencian por FK ({@code status_id}).
+     * la migración siembra {@code public.resource_statuses} solo donde el nombre falta en toda
+     * caja, así que una base puede no tenerlo en minúscula. La flota y los conductores lo
+     * referencian por FK ({@code status_id}).
      *
      * <p>Los nombres son los REALES del catálogo ({@code available}, {@code maintenance},
      * {@code not_available}), no uno sintético: la API traduce ese nombre a su enum de
@@ -296,8 +300,8 @@ public class WarehouseTestData {
     public int seedTrailer(String plate, boolean isActive, String statusName) {
         return trackFleetId(seededTrailerIds, QuarkusTransaction.requiringNew().call(() ->
             ((Number) entityManager.createNativeQuery(
-                "INSERT INTO public.trailers (plate, type, status_id, is_active) "
-                    + "VALUES (?1, 'ZTEST', ?2, ?3) RETURNING id")
+                "INSERT INTO public.trailers (plate, family, status_id, is_active) "
+                    + "VALUES (?1, 'PLATAFORMA', ?2, ?3) RETURNING id")
                 .setParameter(1, plate).setParameter(2, resourceStatusId(statusName)).setParameter(3, isActive)
                 .getSingleResult()).intValue()));
     }
@@ -318,6 +322,47 @@ public class WarehouseTestData {
                 .setParameter(1, plate).setParameter(2, brand).setParameter(3, model)
                 .setParameter(4, resourceStatusId()).setParameter(5, isActive)
                 .getSingleResult()).intValue()));
+    }
+
+    /**
+     * Una unidad disponible con todos sus datos; los nulos quedan vacios. Una placa sin digitos (una
+     * unidad sin placa oficial) no entra en el rango del barrido: fuera de {@link #SIX_LETTER_TEST_PLATES},
+     * se borra solo por su id.
+     */
+    public int seedTractor(String plate, String brand, String model, Integer year, String detail) {
+        return trackFleetId(seededTractorIds, insertFleetUnit("public.tractors", plate, brand, model, year, null,
+            detail, true));
+    }
+
+    public int seedTrailer(String plate, String family, String detail, String brand) {
+        return seedTrailer(plate, family, detail, brand, true);
+    }
+
+    public int seedTrailer(String plate, String family, String detail, String brand, boolean isActive) {
+        return trackFleetId(seededTrailerIds, insertFleetUnit("public.trailers", plate, brand, null, null, family,
+            detail, isActive));
+    }
+
+    public int seedEscortVehicle(String plate, String brand, String model, Integer year, String detail) {
+        return trackFleetId(seededEscortVehicleIds, insertFleetUnit("public.escort_vehicles", plate, brand, model,
+            year, null, detail, true));
+    }
+
+    private int insertFleetUnit(String table, String plate, String brand, String model, Integer year, String family,
+            String detail, boolean isActive) {
+        boolean trailer = table.equals("public.trailers");
+        return QuarkusTransaction.requiringNew().call(() -> {
+            var insert = entityManager.createNativeQuery("INSERT INTO " + table + " (plate, brand, detail, status_id, "
+                    + "is_active" + (trailer ? ", family" : ", model, year") + ") VALUES (?1, ?2, ?3, ?4, ?5, ?6"
+                    + (trailer ? "" : ", CAST(?7 AS INTEGER)") + ") RETURNING id")
+                .setParameter(1, plate).setParameter(2, brand).setParameter(3, detail)
+                .setParameter(4, resourceStatusId(STATUS_AVAILABLE)).setParameter(5, isActive)
+                .setParameter(6, trailer ? family : model);
+            if (!trailer) {
+                insert.setParameter(7, year);
+            }
+            return ((Number) insert.getSingleResult()).intValue();
+        });
     }
 
     private int trackFleetId(Set<Integer> seededIds, int id) {
@@ -400,24 +445,24 @@ public class WarehouseTestData {
      * El catálogo de estados no se toca.
      */
     public void deleteTestFleet() {
-        deleteFleetRows("public.tractors", seededTractorIds);
-        deleteFleetRows("public.trailers", seededTrailerIds);
-        deleteFleetRows("public.escort_vehicles", seededEscortVehicleIds);
+        deleteFleetRows("public.tractors", "tractor_id", seededTractorIds);
+        deleteFleetRows("public.trailers", "trailer_id", seededTrailerIds);
+        deleteFleetRows("public.escort_vehicles", "escort_vehicle_id", seededEscortVehicleIds);
     }
 
-    private void deleteFleetRows(String table, Set<Integer> seededIds) {
-        entityManager.createNativeQuery("DELETE FROM " + table + " WHERE plate ~ ?1")
-            .setParameter(1, TEST_PLATE_PATTERN).executeUpdate();
-        // Segundo barrido, para las placas que los tests fabrican CON caracteres de control: no
-        // matchean el patron de arriba (el salto no es un digito) y, si una corrida se aborta
-        // antes del @AfterEach, quedan para siempre en la base compartida de dev y hacen reventar
-        // por unicidad a la corrida siguiente.
-        entityManager.createNativeQuery(
-                "DELETE FROM " + table + " WHERE plate ~ '^Z[FTRO]' AND plate ~ '[[:cntrl:]]'")
-            .executeUpdate();
+    /** El rastro apunta a la unidad: se borra antes, o su clave foranea traba el borrado. */
+    private void deleteFleetRows(String table, String trailColumn, Set<Integer> seededIds) {
+        String testPlates = " WHERE plate ~ ?1 OR plate IN (?2)";
+        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn
+                + " IN (SELECT id FROM " + table + testPlates + ")")
+            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM " + table + testPlates)
+            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
         if (seededIds.isEmpty()) {
             return;
         }
+        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn + " IN (?1)")
+            .setParameter(1, List.copyOf(seededIds)).executeUpdate();
         entityManager.createNativeQuery("DELETE FROM " + table + " WHERE id IN (?1)")
             .setParameter(1, List.copyOf(seededIds)).executeUpdate();
         seededIds.clear();
@@ -586,6 +631,19 @@ public class WarehouseTestData {
                 "DELETE FROM public.user_audit_logs WHERE user_id IN "
                     + TEST_ACCOUNTS + " OR changed_by IN "
                     + TEST_ACCOUNTS).executeUpdate();
+            // Una unidad de flota firmada por una cuenta de prueba, si una corrida cortada no llego a
+            // borrarla: se suelta la firma y la unidad la borra el barrido de la flota.
+            for (String fleetTable : List.of("public.tractors", "public.trailers", "public.escort_vehicles")) {
+                entityManager.createNativeQuery("UPDATE " + fleetTable + " SET "
+                    + "created_by = CASE WHEN created_by IN " + TEST_ACCOUNTS + " THEN NULL ELSE created_by END, "
+                    + "updated_by = CASE WHEN updated_by IN " + TEST_ACCOUNTS + " THEN NULL ELSE updated_by END, "
+                    + "deactivated_by = CASE WHEN deactivated_by IN " + TEST_ACCOUNTS
+                    + " THEN NULL ELSE deactivated_by END WHERE created_by IN " + TEST_ACCOUNTS
+                    + " OR updated_by IN " + TEST_ACCOUNTS + " OR deactivated_by IN " + TEST_ACCOUNTS).executeUpdate();
+            }
+            // Una fila del rastro de la flota firmada por una cuenta de prueba traba el borrado de abajo.
+            entityManager.createNativeQuery(
+                "DELETE FROM public.fleet_unit_audit_logs WHERE changed_by IN " + TEST_ACCOUNTS).executeUpdate();
             entityManager.createNativeQuery(
                 "UPDATE public.users SET created_by = NULL WHERE created_by IN "
                     + TEST_ACCOUNTS).executeUpdate();

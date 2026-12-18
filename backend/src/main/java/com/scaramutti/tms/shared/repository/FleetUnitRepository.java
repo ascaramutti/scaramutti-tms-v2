@@ -1,34 +1,28 @@
 package com.scaramutti.tms.shared.repository;
 
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.shared.repository.WorkerRepository.UserRefRow;
+import com.scaramutti.tms.shared.util.DateUtils;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.Tuple;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * Repositorio de la vista unificada de flota (GET /fleet-units). Vive en
- * {@code shared/repository/} por convencion del proyecto (mismo criterio que
- * {@link WarehouseKardexRepository}). Une en codigo los tres subtipos DISYUNTOS
- * ({@code public.tractors}, {@code public.trailers}, {@code public.escort_vehicles})
- * con un {@code UNION ALL}; el supertipo fisico {@code fleet_units} llega en la fase
- * flota/RRHH.
+ * Las tres tablas de unidades leidas como una sola flota. En la lista cada rama emite las mismas
+ * columnas y lo que su tipo no tiene va en {@code NULL}.
  *
- * <p>Las carretas ({@code trailers}) NO tienen columnas {@code brand}/{@code model}, asi
- * que su rama emite {@code NULL::varchar}. El filtro {@code kind} incluye solo la(s) rama(s)
- * pedida(s) (omitido = las tres); {@code isActive} filtra por subtipo. Orden {@code kind},
- * {@code plate} ASC (el frontend reordena para presentacion). Read-only.
- *
- * <p>La disponibilidad sale del catalogo {@code public.resource_statuses}, unido DENTRO de
- * cada rama: una sola consulta para todo el listado, sin una query por unidad. Las escoltas
- * no participan de la asignacion de viajes y su rama emite el estado en {@code NULL}, aunque
- * la tabla tenga la columna.
+ * <p>La disponibilidad sale del catalogo unido dentro de cada rama, sin una consulta por unidad. Las
+ * escoltas no participan de la asignacion de viajes y su rama emite el estado en {@code NULL},
+ * aunque la tabla tenga la columna.
  */
 @ApplicationScoped
 public class FleetUnitRepository {
@@ -49,18 +43,18 @@ public class FleetUnitRepository {
 
         List<String> branches = new ArrayList<>();
         if (kind == null || kind == FleetUnitKind.TRACTOR) {
-            branches.add("SELECT 'TRACTOR' AS kind, unit.id, unit.plate, unit.brand, unit.model, "
-                + "status.name AS status_name, unit.is_active "
+            branches.add("SELECT 'TRACTOR' AS kind, unit.id, unit.plate, unit.brand, unit.model, unit.year, "
+                + "NULL::varchar AS family, unit.detail, status.name AS status_name, unit.is_active "
                 + "FROM public.tractors unit" + statusJoin + activeFilter);
         }
         if (kind == null || kind == FleetUnitKind.TRAILER) {
-            branches.add("SELECT 'TRAILER' AS kind, unit.id, unit.plate, NULL::varchar AS brand, "
-                + "NULL::varchar AS model, status.name AS status_name, unit.is_active "
+            branches.add("SELECT 'TRAILER' AS kind, unit.id, unit.plate, unit.brand, NULL::varchar AS model, "
+                + "NULL::integer AS year, unit.family, unit.detail, status.name AS status_name, unit.is_active "
                 + "FROM public.trailers unit" + statusJoin + activeFilter);
         }
         if (kind == null || kind == FleetUnitKind.ESCORT) {
-            branches.add("SELECT 'ESCORT' AS kind, unit.id, unit.plate, unit.brand, unit.model, "
-                + "NULL::varchar AS status_name, unit.is_active "
+            branches.add("SELECT 'ESCORT' AS kind, unit.id, unit.plate, unit.brand, unit.model, unit.year, "
+                + "NULL::varchar AS family, unit.detail, NULL::varchar AS status_name, unit.is_active "
                 + "FROM public.escort_vehicles unit" + activeFilter);
         }
 
@@ -79,23 +73,102 @@ public class FleetUnitRepository {
                 (String) t.get(2),
                 (String) t.get(3),
                 (String) t.get(4),
-                (String) t.get(5),
-                (Boolean) t.get(6)))
+                t.get(5) == null ? null : ((Number) t.get(5)).intValue(),
+                (String) t.get(6),
+                (String) t.get(7),
+                (String) t.get(8),
+                (Boolean) t.get(9)))
             .toList();
     }
 
-    /**
-     * Proyeccion de una fila de la union; {@code kind} viaja como String (literal de cada rama)
-     * y {@code statusName} como el nombre crudo del catalogo (null en las escoltas). Los dos
-     * los traduce a enum de dominio el mapper.
-     */
+    public Optional<FleetUnitDetailRow> findDetail(FleetUnitKind kind, Integer id) {
+        String table = switch (kind) {
+            case TRACTOR -> "public.tractors";
+            case TRAILER -> "public.trailers";
+            case ESCORT -> "public.escort_vehicles";
+        };
+        String kindColumns = kind == FleetUnitKind.TRAILER
+            ? "NULL::varchar AS model, NULL::integer AS year, unit.family"
+            : "unit.model, unit.year, NULL::varchar AS family";
+        String sql = "SELECT unit.id, unit.plate, unit.brand, " + kindColumns + ", unit.detail, unit.is_active, "
+            + "unit.deactivation_reason, unit.deactivated_at, unit.created_at, unit.updated_at, "
+            + authorColumns("created_by") + ", " + authorColumns("updated_by") + ", "
+            + authorColumns("deactivated_by")
+            + " FROM " + table + " unit"
+            + authorJoins("created_by") + authorJoins("updated_by") + authorJoins("deactivated_by")
+            + " WHERE unit.id = :id";
+
+        Query query = entityManager.createNativeQuery(sql, Tuple.class);
+        query.setParameter("id", id);
+
+        @SuppressWarnings("unchecked")
+        List<Tuple> rows = query.getResultList();
+        return rows.stream().findFirst().map(FleetUnitRepository::toFleetUnitDetailRow);
+    }
+
+    private static String authorColumns(String column) {
+        return column + "_user.id AS " + column + "_id, " + column + "_user.username AS " + column + "_username, "
+            + WorkerRepository.fullNameExpression(column + "_worker") + " AS " + column + "_full_name, "
+            + column + "_role.description AS " + column + "_position";
+    }
+
+    private static String authorJoins(String column) {
+        return " LEFT JOIN public.users " + column + "_user ON " + column + "_user.id = unit." + column
+            + " LEFT JOIN public.workers " + column + "_worker ON " + column + "_worker.id = " + column
+            + "_user.worker_id"
+            + " LEFT JOIN public.roles " + column + "_role ON " + column + "_role.id = " + column + "_worker.role_id";
+    }
+
+    private static FleetUnitDetailRow toFleetUnitDetailRow(Tuple row) {
+        Object year = row.get("year");
+        Object deactivatedAt = row.get("deactivated_at");
+        return new FleetUnitDetailRow(
+            ((Number) row.get("id")).intValue(),
+            (String) row.get("plate"),
+            (String) row.get("brand"),
+            (String) row.get("model"),
+            year == null ? null : ((Number) year).intValue(),
+            (String) row.get("family"),
+            (String) row.get("detail"),
+            (Boolean) row.get("is_active"),
+            (String) row.get("deactivation_reason"),
+            deactivatedAt == null ? null : DateUtils.toOffsetDateTime(deactivatedAt),
+            WorkerRepository.userRefOf(row, "deactivated_by"),
+            WorkerRepository.userRefOf(row, "created_by"),
+            DateUtils.toOffsetDateTime(row.get("created_at")),
+            WorkerRepository.userRefOf(row, "updated_by"),
+            DateUtils.toOffsetDateTime(row.get("updated_at")));
+    }
+
+    /** {@code kind} es el literal de cada rama; {@code family} y {@code statusName}, el texto de la base. */
     public record FleetUnitRow(
         String kind,
         Integer id,
         String plate,
         String brand,
         String model,
+        Integer year,
+        String family,
+        String detail,
         String statusName,
         Boolean isActive
+    ) {}
+
+    public record FleetUnitDetailRow(
+        Integer id,
+        String plate,
+        String brand,
+        String model,
+        Integer year,
+        String family,
+        String detail,
+        Boolean isActive,
+        String deactivationReason,
+        OffsetDateTime deactivatedAt,
+        UserRefRow deactivatedBy,
+        UserRefRow createdBy,
+        OffsetDateTime createdAt,
+        UserRefRow updatedBy,
+        OffsetDateTime updatedAt
     ) {}
 }

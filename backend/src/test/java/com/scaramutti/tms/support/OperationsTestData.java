@@ -1,6 +1,11 @@
 package com.scaramutti.tms.support;
 
+import com.scaramutti.tms.shared.entity.Tractor;
+import com.scaramutti.tms.shared.entity.Trailer;
+import com.scaramutti.tms.shared.repository.TractorRepository;
+import com.scaramutti.tms.shared.repository.TrailerRepository;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.test.junit.QuarkusMock;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import com.scaramutti.tms.shared.util.DateUtils;
@@ -177,17 +182,41 @@ public class OperationsTestData {
     }
 
     /**
-     * Unidad con una placa DICTADA por el test, para fabricar el dato que el sistema anterior sí
-     * puede escribir y el alta de v2 no: una placa con un salto de línea adentro. La columna es
-     * {@code VARCHAR} sin restricción de formato, así que la base lo admite; la limpieza los
-     * alcanza igual porque se borran por el id sembrado.
+     * Hasta el fin del caso, la aplicacion lee ese tracto con la placa dada, sin tocar su fila: es
+     * como se fabrica una placa que la base no admite, por ejemplo con un salto de linea.
      */
-    public int seedTractorWithPlate(String plate) {
-        return warehouseFixtures.seedTractor(plate, true, null, null, WarehouseTestData.STATUS_AVAILABLE);
+    public void readTractorWithPlate(int tractorId, String plate) {
+        QuarkusMock.installMockForType(new TractorRepository() {
+            @Override
+            public Tractor findById(Integer id) {
+                Tractor stored = entityManager.find(Tractor.class, id);
+                if (stored == null || stored.id != tractorId) {
+                    return stored;
+                }
+                Tractor forged = new Tractor();
+                forged.id = stored.id;
+                forged.plate = plate;
+                forged.isActive = stored.isActive;
+                return forged;
+            }
+        }, TractorRepository.class);
     }
 
-    public int seedTrailerWithPlate(String plate) {
-        return warehouseFixtures.seedTrailer(plate, true, WarehouseTestData.STATUS_AVAILABLE);
+    public void readTrailerWithPlate(int trailerId, String plate) {
+        QuarkusMock.installMockForType(new TrailerRepository() {
+            @Override
+            public Trailer findById(Integer id) {
+                Trailer stored = entityManager.find(Trailer.class, id);
+                if (stored == null || stored.id != trailerId) {
+                    return stored;
+                }
+                Trailer forged = new Trailer();
+                forged.id = stored.id;
+                forged.plate = plate;
+                forged.isActive = stored.isActive;
+                return forged;
+            }
+        }, TrailerRepository.class);
     }
 
     /**

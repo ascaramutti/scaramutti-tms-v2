@@ -213,11 +213,11 @@ public class WorkerRepository implements PanacheRepositoryBase<Worker, Integer> 
     }
 
     /**
-     * Quien creo o modifico, o nulo. El nulo se decide por el id y no por el nombre: un
+     * El autor de esa columna, o nulo. El nulo se decide por el id y no por el nombre: un
      * trabajador sin nombre no existe, pero preguntar por el campo equivocado daria una
      * referencia a medias en vez de ninguna.
      */
-    private static UserRefRow userRefOf(Tuple row, String prefix) {
+    static UserRefRow userRefOf(Tuple row, String prefix) {
         Integer userId = intOf(row, prefix + "_id");
         if (userId == null) {
             return null;

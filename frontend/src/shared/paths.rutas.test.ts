@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteObject } from 'react-router-dom'
 import { routes } from '../router'
-import { userAccountCreatePath, userAccountDetailPath, workerDetailPath, workerEditPath } from './paths'
+import {
+  fleetUnitCreatePath,
+  fleetUnitDetailPath,
+  fleetUnitEditPath,
+  fleetUnitKindFromSegment,
+  userAccountCreatePath,
+  userAccountDetailPath,
+  workerDetailPath,
+  workerEditPath,
+} from './paths'
 
 /**
  * El contrato de URL de la aplicación, escrito a mano.
@@ -33,6 +42,10 @@ const RUTAS = [
   '/usuarios',
   '/usuarios/nuevo',
   '/usuarios/:id',
+  '/flota',
+  '/flota/nueva',
+  '/flota/:tipo/:id',
+  '/flota/:tipo/:id/editar',
   '/almacen',
   '/almacen/entradas/nueva',
   '/almacen/entradas',
@@ -90,5 +103,29 @@ describe('las URL de la aplicación', () => {
 
   it('el alta de una cuenta cuelga de la raíz de usuarios', () => {
     expect(userAccountCreatePath()).toBe('/usuarios/nuevo')
+  })
+
+  it('la ficha de una unidad lleva su tipo en castellano y en plural', () => {
+    expect(fleetUnitDetailPath('TRACTOR', 7)).toBe('/flota/tractos/7')
+    expect(fleetUnitDetailPath('TRAILER', '7')).toBe('/flota/carretas/7')
+    expect(fleetUnitDetailPath('ESCORT', 7)).toBe('/flota/escoltas/7')
+  })
+
+  it('la edición de una unidad cuelga de su ficha', () => {
+    expect(fleetUnitEditPath('TRAILER', 9)).toBe('/flota/carretas/9/editar')
+    expect(fleetUnitEditPath('ESCORT', '3')).toBe('/flota/escoltas/3/editar')
+  })
+
+  it('el alta de una unidad cuelga de la raíz de la flota, sin tipo', () => {
+    expect(fleetUnitCreatePath()).toBe('/flota/nueva')
+  })
+
+  it('cada tipo de la URL vuelve a su tipo, y ningún otro texto es un tipo', () => {
+    expect(fleetUnitKindFromSegment('tractos')).toBe('TRACTOR')
+    expect(fleetUnitKindFromSegment('carretas')).toBe('TRAILER')
+    expect(fleetUnitKindFromSegment('escoltas')).toBe('ESCORT')
+    for (const otro of [undefined, '', 'tracto', 'Tractos', 'TRACTOR', 'constructor', 'toString']) {
+      expect(fleetUnitKindFromSegment(otro)).toBeUndefined()
+    }
   })
 })

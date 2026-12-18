@@ -1,0 +1,52 @@
+package com.scaramutti.tms.fleet.mapper;
+
+import com.scaramutti.tms.fleet.dto.FleetUnitActiveService;
+import com.scaramutti.tms.fleet.dto.FleetUnitAuthorRef;
+import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.TrailerFamily;
+import com.scaramutti.tms.fleet.service.FleetPlates;
+import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
+import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
+import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
+import com.scaramutti.tms.shared.repository.ServiceRepository.FleetUnitActiveServiceRow;
+import com.scaramutti.tms.shared.repository.WorkerRepository.UserRefRow;
+import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import java.util.List;
+
+/**
+ * La disponibilidad no usa el {@code valueOf} que generaria MapStruct: en la base son nombres en
+ * minusculas de un catalogo de v1, y {@link FleetResourceStatus#fromCatalogName} revienta ante uno
+ * desconocido en vez de dejarlo pasar como null.
+ */
+@Mapper(config = SharedMapperConfig.class, imports = FleetPlates.class)
+public interface FleetUnitServiceMapper {
+
+    @Mapping(target = "status", source = "statusName")
+    @Mapping(target = "trailerFamily", source = "family")
+    @Mapping(target = "hasOfficialPlate", expression = "java(FleetPlates.hasOfficialPlate(row.plate()))")
+    FleetUnitResponse toFleetUnitResponse(FleetUnitRow row);
+
+    List<FleetUnitResponse> toFleetUnitResponseList(List<FleetUnitRow> rows);
+
+    @Mapping(target = "trailerFamily", source = "row.family")
+    @Mapping(target = "hasOfficialPlate", expression = "java(FleetPlates.hasOfficialPlate(row.plate()))")
+    FleetUnitDetailResponse toFleetUnitDetailResponse(FleetUnitKind kind, FleetUnitDetailRow row,
+        List<FleetUnitActiveServiceRow> activeServices);
+
+    FleetUnitActiveService toFleetUnitActiveService(FleetUnitActiveServiceRow activeServiceRow);
+
+    FleetUnitAuthorRef toFleetUnitAuthorRef(UserRefRow userRefRow);
+
+    default FleetResourceStatus toFleetResourceStatus(String catalogName) {
+        return FleetResourceStatus.fromCatalogName(catalogName);
+    }
+
+    default TrailerFamily toTrailerFamily(String family) {
+        return family == null ? null : TrailerFamily.valueOf(family);
+    }
+}

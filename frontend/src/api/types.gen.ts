@@ -1004,32 +1004,202 @@ export type WorkerResponse = {
 };
 
 /**
- * Subtipo de la flota (disyunto y total). ESCORT = vehiculo escolta.
+ * Tipo de la unidad: tracto, carreta o escolta. Toda unidad es exactamente
+ * de uno y no cambia. Cada tipo vive en su tabla (`public.tractors`,
+ * `public.trailers`, `public.escort_vehicles`) y numera por su cuenta.
+ *
  */
 export type FleetUnitKind = 'TRACTOR' | 'TRAILER' | 'ESCORT';
 
 /**
- * Referencia minima a una unidad de flota; la direccion completa es el par (kind, id).
+ * Familia de la carreta, lista cerrada y fija. En pantalla: Plataforma,
+ * Plataforma extensible, Plataforma containera, Camabaja, Camacuna y
+ * Modular. La configuración ("c/ motor 45", "containera 20") va en
+ * `detail`, la descripción.
+ *
+ */
+export type TrailerFamily = 'PLATAFORMA' | 'PLATAFORMA_EXTENSIBLE' | 'PLATAFORMA_CONTAINERA' | 'CAMABAJA' | 'CAMACUNA' | 'MODULAR';
+
+/**
+ * Referencia mínima a una unidad de flota. La dirección completa es el par
+ * `(kind, id)`.
+ *
  */
 export type FleetUnitRef = {
     kind: FleetUnitKind;
     id: number;
+    /**
+     * La placa, 6 letras o números en mayúsculas y sin guion, tal como se muestra. En una unidad sin placa oficial es su código, con la misma forma.
+     */
     plate: string;
 };
 
 /**
- * Unidad de flota unificada (GET /fleet-units). Extiende FleetUnitRef con los
- * datos del subtipo. `brand`/`model` pueden ser null (las carretas no los tienen).
- *
+ * La fila de la lista y de los combos.
  */
 export type FleetUnitResponse = FleetUnitRef & {
+    /**
+     * Calculado, no se guarda: `false` cuando `plate` no tiene ningún dígito. Entonces `plate` es el código de la unidad y no una placa. Solo de lectura
+     */
+    hasOfficialPlate: boolean;
+    /**
+     * En los tres tipos; opcional
+     */
     brand?: string | null;
+    /**
+     * La descripción libre de la unidad. En los tres tipos; opcional
+     */
+    detail?: string | null;
+    /**
+     * null en las carretas
+     */
     model?: string | null;
     /**
-     * null en las escoltas: no participan de la asignacion de viajes.
+     * null en las carretas
+     */
+    year?: number | null;
+    /**
+     * Solo en las carretas; null en tractos y escoltas.
+     */
+    trailerFamily?: 'PLATAFORMA' | 'PLATAFORMA_EXTENSIBLE' | 'PLATAFORMA_CONTAINERA' | 'CAMABAJA' | 'CAMACUNA' | 'MODULAR' | null;
+    /**
+     * Disponibilidad. Ningún cuerpo la escribe y el alta la deja disponible; null en las escoltas.
      */
     status?: 'AVAILABLE' | 'MAINTENANCE' | 'NOT_AVAILABLE' | null;
     isActive: boolean;
+};
+
+/**
+ * Un viaje pendiente de inicio o en ruta que tiene la unidad, como principal o como refuerzo.
+ */
+export type FleetUnitActiveService = {
+    id: number;
+    code: string;
+    status: ServiceStatus;
+};
+
+/**
+ * La ficha de una unidad.
+ */
+export type FleetUnitDetailResponse = {
+    kind: FleetUnitKind;
+    id: number;
+    plate: string;
+    /**
+     * Calculado, no se guarda: `false` cuando `plate` no tiene ningún dígito. Solo de lectura
+     */
+    hasOfficialPlate: boolean;
+    brand?: string | null;
+    /**
+     * La descripción libre de la unidad
+     */
+    detail?: string | null;
+    /**
+     * null en las carretas
+     */
+    model?: string | null;
+    /**
+     * null en las carretas
+     */
+    year?: number | null;
+    trailerFamily?: TrailerFamily | null;
+    isActive: boolean;
+    /**
+     * El motivo de la baja; null si está activa, y también en una unidad dada de baja por base antes de este módulo (igual que `deactivatedAt` y `deactivatedBy`)
+     */
+    deactivationReason?: string | null;
+    deactivatedAt?: string | null;
+    deactivatedBy?: UserRef | null;
+    /**
+     * Viajes pendientes de inicio o en ruta que la tienen. Vacía si no hay, nunca null; en una escolta, siempre vacía.
+     */
+    activeServices: Array<FleetUnitActiveService>;
+    /**
+     * Quién la creó; null en las unidades cargadas antes de este módulo
+     */
+    createdBy?: UserRef | null;
+    createdAt: string;
+    /**
+     * Quién la modificó por última vez; null si nadie la modificó desde la aplicación
+     */
+    updatedBy?: UserRef | null;
+    updatedAt: string;
+};
+
+/**
+ * Alta de una unidad. Los campos que no son del tipo no se envían: si
+ * llegan, `400 COM-001`.
+ *
+ */
+export type FleetUnitCreateRequest = {
+    kind: FleetUnitKind;
+    /**
+     * Se quitan los espacios y el guion (`-`) y se pasa a mayúsculas; tiene que quedar en 6 letras o números, con al menos un dígito.
+     */
+    plate: string;
+    /**
+     * En los tres tipos; opcional
+     */
+    brand?: string | null;
+    /**
+     * La descripción, en los tres tipos; opcional. Texto libre: un brazo grúa en un tracto, la configuración de una carreta.
+     */
+    detail?: string | null;
+    /**
+     * Solo tractos y escoltas
+     */
+    model?: string | null;
+    /**
+     * Solo tractos y escoltas. Entre 1950 y el año en curso más uno.
+     */
+    year?: number | null;
+    /**
+     * Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.
+     */
+    trailerFamily?: TrailerFamily | null;
+};
+
+/**
+ * Edición por reemplazo: un opcional ausente queda vacío. Mismos campos por
+ * tipo que el alta; el tipo va en la ruta.
+ *
+ */
+export type FleetUnitUpdateRequest = {
+    /**
+     * Normalizada como en el alta. Una unidad sin placa oficial manda el código que ya tiene. Si cambia, la nueva lleva al menos un dígito.
+     */
+    plate: string;
+    /**
+     * Obligatorio solo si cambia la placa: al menos 3 caracteres después de recortar. Sin cambio de placa se ignora, pero el tope de 200 y el carácter nulo valen igual.
+     */
+    plateChangeReason?: string | null;
+    /**
+     * En los tres tipos; opcional
+     */
+    brand?: string | null;
+    /**
+     * La descripción, en los tres tipos; opcional
+     */
+    detail?: string | null;
+    /**
+     * Solo tractos y escoltas
+     */
+    model?: string | null;
+    /**
+     * Solo tractos y escoltas. Entre 1950 y el año en curso más uno.
+     */
+    year?: number | null;
+    /**
+     * Solo carretas, y obligatoria en ellas. Fuera de la lista, `400 FLT-005`.
+     */
+    trailerFamily?: TrailerFamily | null;
+};
+
+export type FleetUnitDeactivateRequest = {
+    /**
+     * Al menos 3 caracteres después de recortar; si falta o es más corto, `400 FLT-004`. Más de 200, o con el carácter nulo, `400 COM-001`.
+     */
+    reason?: string;
 };
 
 /**
@@ -1720,7 +1890,15 @@ export type ServiceAdditionalResourceResponse = {
      */
     driverNeedsReassignment: boolean;
     tractor?: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y el tracto de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó tracto.
+     */
+    tractorNeedsReassignment: boolean;
     trailer?: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y la carreta de ESTE refuerzo está de baja. Siempre presente; false si el refuerzo no incluyó carreta.
+     */
+    trailerNeedsReassignment: boolean;
     /**
      * Por qué se sumó. Obligatorio al crearlo, así que nunca viaja vacío.
      */
@@ -1767,7 +1945,7 @@ export type ServiceDetailResponse = {
     currencyCode?: string;
     status: ServiceStatus;
     /**
-     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
+     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
      */
     needsReassignment: boolean;
     driver: DriverRef | null;
@@ -1776,7 +1954,15 @@ export type ServiceDetailResponse = {
      */
     driverNeedsReassignment: boolean;
     tractor: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y su tracto está de baja. Siempre presente; false si el viaje no tiene tracto.
+     */
+    tractorNeedsReassignment: boolean;
     trailer: FleetUnitRef | null;
+    /**
+     * true si el viaje está pendiente de inicio o en ruta y su carreta está de baja. Siempre presente; false si el viaje no lleva carreta.
+     */
+    trailerNeedsReassignment: boolean;
     /**
      * Inicio real. Lo fija la transición a "en ruta" y la edición lo corrige; null mientras el viaje no haya arrancado
      */
@@ -1930,7 +2116,7 @@ export type ServiceSummaryResponse = {
     tripScope: TripScope;
     status: ServiceStatus;
     /**
-     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor principal o el de algún refuerzo, por baja del trabajador, ficha apagada o cargo distinto de conductor (los vehículos no cuentan). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
+     * true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente; false en los viajes pendientes de asignación, completados, cancelados o eliminados.
      */
     needsReassignment: boolean;
     driver: DriverRef | null;
@@ -4074,8 +4260,18 @@ export type ListFleetUnitsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Filtra por tipo. Omitido, los tres.
+         */
         kind?: FleetUnitKind;
+        /**
+         * `true` las activas, `false` las de baja. Omitido, todas.
+         */
         isActive?: boolean;
+        /**
+         * Una o más palabras de la placa, la familia, la descripción, la marca o el modelo. De 3 a 200 caracteres.
+         */
+        q?: string;
     };
     url: '/fleet-units';
 };
@@ -4093,6 +4289,10 @@ export type ListFleetUnitsErrors = {
      * Autenticado pero sin permisos para esta operación
      */
     403: Problem;
+    /**
+     * `kind` fuera del enum. Sin cuerpo.
+     */
+    404: unknown;
 };
 
 export type ListFleetUnitsError = ListFleetUnitsErrors[keyof ListFleetUnitsErrors];
@@ -4105,6 +4305,231 @@ export type ListFleetUnitsResponses = {
 };
 
 export type ListFleetUnitsResponse = ListFleetUnitsResponses[keyof ListFleetUnitsResponses];
+
+export type CreateFleetUnitData = {
+    body: FleetUnitCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/fleet-units';
+};
+
+export type CreateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type CreateFleetUnitError = CreateFleetUnitErrors[keyof CreateFleetUnitErrors];
+
+export type CreateFleetUnitResponses = {
+    /**
+     * La unidad creada, con la forma de su ficha
+     */
+    201: FleetUnitDetailResponse;
+};
+
+export type CreateFleetUnitResponse = CreateFleetUnitResponses[keyof CreateFleetUnitResponses];
+
+export type GetFleetUnitData = {
+    body?: never;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}';
+};
+
+export type GetFleetUnitErrors = {
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+};
+
+export type GetFleetUnitError = GetFleetUnitErrors[keyof GetFleetUnitErrors];
+
+export type GetFleetUnitResponses = {
+    /**
+     * La unidad
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type GetFleetUnitResponse = GetFleetUnitResponses[keyof GetFleetUnitResponses];
+
+export type UpdateFleetUnitData = {
+    body: FleetUnitUpdateRequest;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}';
+};
+
+export type UpdateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type UpdateFleetUnitError = UpdateFleetUnitErrors[keyof UpdateFleetUnitErrors];
+
+export type UpdateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type UpdateFleetUnitResponse = UpdateFleetUnitResponses[keyof UpdateFleetUnitResponses];
+
+export type DeactivateFleetUnitData = {
+    body: FleetUnitDeactivateRequest;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/deactivate';
+};
+
+export type DeactivateFleetUnitErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type DeactivateFleetUnitError = DeactivateFleetUnitErrors[keyof DeactivateFleetUnitErrors];
+
+export type DeactivateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type DeactivateFleetUnitResponse = DeactivateFleetUnitResponses[keyof DeactivateFleetUnitResponses];
+
+export type ReactivateFleetUnitData = {
+    body?: never;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/reactivate';
+};
+
+export type ReactivateFleetUnitErrors = {
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type ReactivateFleetUnitError = ReactivateFleetUnitErrors[keyof ReactivateFleetUnitErrors];
+
+export type ReactivateFleetUnitResponses = {
+    /**
+     * La unidad, con la forma de su ficha
+     */
+    200: FleetUnitDetailResponse;
+};
+
+export type ReactivateFleetUnitResponse = ReactivateFleetUnitResponses[keyof ReactivateFleetUnitResponses];
 
 export type ListDriversData = {
     body?: never;

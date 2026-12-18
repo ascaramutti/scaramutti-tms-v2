@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddServiceResourcesData, AddServiceResourcesErrors, AddServiceResourcesResponses, AssignServiceResourcesData, AssignServiceResourcesErrors, AssignServiceResourcesResponses, CancelWarehousePurchaseInvoiceData, CancelWarehousePurchaseInvoiceErrors, CancelWarehousePurchaseInvoiceResponses, CancelWarehouseWithdrawalData, CancelWarehouseWithdrawalErrors, CancelWarehouseWithdrawalResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ChangeServiceStatusData, ChangeServiceStatusErrors, ChangeServiceStatusResponses, CreateCargoTypeData, CreateCargoTypeErrors, CreateCargoTypeResponses, CreateClientData, CreateClientErrors, CreateClientResponses, CreateQuotationData, CreateQuotationErrors, CreateQuotationResponses, CreateServiceData, CreateServiceErrors, CreateServiceResponses, CreateUserAccountData, CreateUserAccountErrors, CreateUserAccountResponses, CreateWarehouseOpeningBalanceData, CreateWarehouseOpeningBalanceErrors, CreateWarehouseOpeningBalanceResponses, CreateWarehouseProductCategoryData, CreateWarehouseProductCategoryErrors, CreateWarehouseProductCategoryResponses, CreateWarehouseProductData, CreateWarehouseProductErrors, CreateWarehouseProductResponses, CreateWarehousePurchaseInvoiceData, CreateWarehousePurchaseInvoiceErrors, CreateWarehousePurchaseInvoiceResponses, CreateWarehouseSupplierData, CreateWarehouseSupplierErrors, CreateWarehouseSupplierResponses, CreateWarehouseWithdrawalData, CreateWarehouseWithdrawalErrors, CreateWarehouseWithdrawalResponses, CreateWorkerData, CreateWorkerErrors, CreateWorkerResponses, DeactivateUserAccountData, DeactivateUserAccountErrors, DeactivateUserAccountResponses, DeactivateWorkerData, DeactivateWorkerErrors, DeactivateWorkerResponses, DownloadQuotationPdfData, DownloadQuotationPdfErrors, DownloadQuotationPdfResponses, GetClientData, GetClientErrors, GetClientResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetQuotationConfigData, GetQuotationConfigErrors, GetQuotationConfigResponses, GetQuotationData, GetQuotationErrors, GetQuotationResponses, GetServiceData, GetServiceErrors, GetServiceResponses, GetServicesReportData, GetServicesReportErrors, GetServicesReportResponses, GetServiceStatsData, GetServiceStatsErrors, GetServiceStatsResponses, GetUserAccountData, GetUserAccountErrors, GetUserAccountResponses, GetWarehouseProductData, GetWarehouseProductErrors, GetWarehouseProductKardexData, GetWarehouseProductKardexErrors, GetWarehouseProductKardexResponses, GetWarehouseProductResponses, GetWarehouseProductStockData, GetWarehouseProductStockErrors, GetWarehouseProductStockResponses, GetWarehousePurchaseInvoiceData, GetWarehousePurchaseInvoiceErrors, GetWarehousePurchaseInvoiceResponses, GetWarehouseReportData, GetWarehouseReportErrors, GetWarehouseReportResponses, GetWarehouseStatsData, GetWarehouseStatsErrors, GetWarehouseStatsResponses, GetWarehouseWithdrawalData, GetWarehouseWithdrawalErrors, GetWarehouseWithdrawalResponses, GetWorkerData, GetWorkerErrors, GetWorkerResponses, ListCargoTypesData, ListCargoTypesErrors, ListCargoTypesResponses, ListClientsData, ListClientsErrors, ListClientsResponses, ListCurrenciesData, ListCurrenciesErrors, ListCurrenciesResponses, ListDocumentTypesData, ListDocumentTypesErrors, ListDocumentTypesResponses, ListDriversData, ListDriversErrors, ListDriversResponses, ListFleetUnitsData, ListFleetUnitsErrors, ListFleetUnitsResponses, ListPaymentTermsData, ListPaymentTermsErrors, ListPaymentTermsResponses, ListQuotationConditionsData, ListQuotationConditionsErrors, ListQuotationConditionsResponses, ListQuotationsData, ListQuotationsErrors, ListQuotationServiceTypesData, ListQuotationServiceTypesErrors, ListQuotationServiceTypesResponses, ListQuotationsResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListServicesData, ListServicesErrors, ListServicesResponses, ListUserAccountCandidatesData, ListUserAccountCandidatesErrors, ListUserAccountCandidatesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListWarehouseOpeningBalancesData, ListWarehouseOpeningBalancesErrors, ListWarehouseOpeningBalancesResponses, ListWarehouseProductCategoriesData, ListWarehouseProductCategoriesErrors, ListWarehouseProductCategoriesResponses, ListWarehouseProductsData, ListWarehouseProductsErrors, ListWarehouseProductsResponses, ListWarehousePurchaseInvoicesData, ListWarehousePurchaseInvoicesErrors, ListWarehousePurchaseInvoicesResponses, ListWarehouseSuppliersData, ListWarehouseSuppliersErrors, ListWarehouseSuppliersResponses, ListWarehouseUnitsOfMeasureData, ListWarehouseUnitsOfMeasureErrors, ListWarehouseUnitsOfMeasureResponses, ListWarehouseWithdrawalsData, ListWarehouseWithdrawalsErrors, ListWarehouseWithdrawalsResponses, ListWorkersData, ListWorkersErrors, ListWorkersResponses, LoginData, LoginErrors, LoginResponses, ReactivateUserAccountData, ReactivateUserAccountErrors, ReactivateUserAccountResponses, ReactivateWorkerData, ReactivateWorkerErrors, ReactivateWorkerResponses, RefreshTokenData, RefreshTokenErrors, RefreshTokenResponses, RemoveServiceResourceData, RemoveServiceResourceErrors, RemoveServiceResourceResponses, ResetUserAccountPasswordData, ResetUserAccountPasswordErrors, ResetUserAccountPasswordResponses, UpdateClientData, UpdateClientErrors, UpdateClientResponses, UpdateQuotationData, UpdateQuotationErrors, UpdateQuotationResponses, UpdateQuotationStatusData, UpdateQuotationStatusErrors, UpdateQuotationStatusResponses, UpdateServiceData, UpdateServiceErrors, UpdateServiceResponses, UpdateWarehouseProductData, UpdateWarehouseProductErrors, UpdateWarehouseProductResponses, UpdateWarehousePurchaseInvoiceData, UpdateWarehousePurchaseInvoiceErrors, UpdateWarehousePurchaseInvoiceResponses, UpdateWarehouseWithdrawalData, UpdateWarehouseWithdrawalErrors, UpdateWarehouseWithdrawalResponses, UpdateWorkerData, UpdateWorkerErrors, UpdateWorkerResponses } from './types.gen';
+import type { AddServiceResourcesData, AddServiceResourcesErrors, AddServiceResourcesResponses, AssignServiceResourcesData, AssignServiceResourcesErrors, AssignServiceResourcesResponses, CancelWarehousePurchaseInvoiceData, CancelWarehousePurchaseInvoiceErrors, CancelWarehousePurchaseInvoiceResponses, CancelWarehouseWithdrawalData, CancelWarehouseWithdrawalErrors, CancelWarehouseWithdrawalResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, ChangeServiceStatusData, ChangeServiceStatusErrors, ChangeServiceStatusResponses, CreateCargoTypeData, CreateCargoTypeErrors, CreateCargoTypeResponses, CreateClientData, CreateClientErrors, CreateClientResponses, CreateFleetUnitData, CreateFleetUnitErrors, CreateFleetUnitResponses, CreateQuotationData, CreateQuotationErrors, CreateQuotationResponses, CreateServiceData, CreateServiceErrors, CreateServiceResponses, CreateUserAccountData, CreateUserAccountErrors, CreateUserAccountResponses, CreateWarehouseOpeningBalanceData, CreateWarehouseOpeningBalanceErrors, CreateWarehouseOpeningBalanceResponses, CreateWarehouseProductCategoryData, CreateWarehouseProductCategoryErrors, CreateWarehouseProductCategoryResponses, CreateWarehouseProductData, CreateWarehouseProductErrors, CreateWarehouseProductResponses, CreateWarehousePurchaseInvoiceData, CreateWarehousePurchaseInvoiceErrors, CreateWarehousePurchaseInvoiceResponses, CreateWarehouseSupplierData, CreateWarehouseSupplierErrors, CreateWarehouseSupplierResponses, CreateWarehouseWithdrawalData, CreateWarehouseWithdrawalErrors, CreateWarehouseWithdrawalResponses, CreateWorkerData, CreateWorkerErrors, CreateWorkerResponses, DeactivateFleetUnitData, DeactivateFleetUnitErrors, DeactivateFleetUnitResponses, DeactivateUserAccountData, DeactivateUserAccountErrors, DeactivateUserAccountResponses, DeactivateWorkerData, DeactivateWorkerErrors, DeactivateWorkerResponses, DownloadQuotationPdfData, DownloadQuotationPdfErrors, DownloadQuotationPdfResponses, GetClientData, GetClientErrors, GetClientResponses, GetCurrentUserData, GetCurrentUserErrors, GetCurrentUserResponses, GetFleetUnitData, GetFleetUnitErrors, GetFleetUnitResponses, GetQuotationConfigData, GetQuotationConfigErrors, GetQuotationConfigResponses, GetQuotationData, GetQuotationErrors, GetQuotationResponses, GetServiceData, GetServiceErrors, GetServiceResponses, GetServicesReportData, GetServicesReportErrors, GetServicesReportResponses, GetServiceStatsData, GetServiceStatsErrors, GetServiceStatsResponses, GetUserAccountData, GetUserAccountErrors, GetUserAccountResponses, GetWarehouseProductData, GetWarehouseProductErrors, GetWarehouseProductKardexData, GetWarehouseProductKardexErrors, GetWarehouseProductKardexResponses, GetWarehouseProductResponses, GetWarehouseProductStockData, GetWarehouseProductStockErrors, GetWarehouseProductStockResponses, GetWarehousePurchaseInvoiceData, GetWarehousePurchaseInvoiceErrors, GetWarehousePurchaseInvoiceResponses, GetWarehouseReportData, GetWarehouseReportErrors, GetWarehouseReportResponses, GetWarehouseStatsData, GetWarehouseStatsErrors, GetWarehouseStatsResponses, GetWarehouseWithdrawalData, GetWarehouseWithdrawalErrors, GetWarehouseWithdrawalResponses, GetWorkerData, GetWorkerErrors, GetWorkerResponses, ListCargoTypesData, ListCargoTypesErrors, ListCargoTypesResponses, ListClientsData, ListClientsErrors, ListClientsResponses, ListCurrenciesData, ListCurrenciesErrors, ListCurrenciesResponses, ListDocumentTypesData, ListDocumentTypesErrors, ListDocumentTypesResponses, ListDriversData, ListDriversErrors, ListDriversResponses, ListFleetUnitsData, ListFleetUnitsErrors, ListFleetUnitsResponses, ListPaymentTermsData, ListPaymentTermsErrors, ListPaymentTermsResponses, ListQuotationConditionsData, ListQuotationConditionsErrors, ListQuotationConditionsResponses, ListQuotationsData, ListQuotationsErrors, ListQuotationServiceTypesData, ListQuotationServiceTypesErrors, ListQuotationServiceTypesResponses, ListQuotationsResponses, ListRolesData, ListRolesErrors, ListRolesResponses, ListServicesData, ListServicesErrors, ListServicesResponses, ListUserAccountCandidatesData, ListUserAccountCandidatesErrors, ListUserAccountCandidatesResponses, ListUserAccountsData, ListUserAccountsErrors, ListUserAccountsResponses, ListWarehouseOpeningBalancesData, ListWarehouseOpeningBalancesErrors, ListWarehouseOpeningBalancesResponses, ListWarehouseProductCategoriesData, ListWarehouseProductCategoriesErrors, ListWarehouseProductCategoriesResponses, ListWarehouseProductsData, ListWarehouseProductsErrors, ListWarehouseProductsResponses, ListWarehousePurchaseInvoicesData, ListWarehousePurchaseInvoicesErrors, ListWarehousePurchaseInvoicesResponses, ListWarehouseSuppliersData, ListWarehouseSuppliersErrors, ListWarehouseSuppliersResponses, ListWarehouseUnitsOfMeasureData, ListWarehouseUnitsOfMeasureErrors, ListWarehouseUnitsOfMeasureResponses, ListWarehouseWithdrawalsData, ListWarehouseWithdrawalsErrors, ListWarehouseWithdrawalsResponses, ListWorkersData, ListWorkersErrors, ListWorkersResponses, LoginData, LoginErrors, LoginResponses, ReactivateFleetUnitData, ReactivateFleetUnitErrors, ReactivateFleetUnitResponses, ReactivateUserAccountData, ReactivateUserAccountErrors, ReactivateUserAccountResponses, ReactivateWorkerData, ReactivateWorkerErrors, ReactivateWorkerResponses, RefreshTokenData, RefreshTokenErrors, RefreshTokenResponses, RemoveServiceResourceData, RemoveServiceResourceErrors, RemoveServiceResourceResponses, ResetUserAccountPasswordData, ResetUserAccountPasswordErrors, ResetUserAccountPasswordResponses, UpdateClientData, UpdateClientErrors, UpdateClientResponses, UpdateFleetUnitData, UpdateFleetUnitErrors, UpdateFleetUnitResponses, UpdateQuotationData, UpdateQuotationErrors, UpdateQuotationResponses, UpdateQuotationStatusData, UpdateQuotationStatusErrors, UpdateQuotationStatusResponses, UpdateServiceData, UpdateServiceErrors, UpdateServiceResponses, UpdateWarehouseProductData, UpdateWarehouseProductErrors, UpdateWarehouseProductResponses, UpdateWarehousePurchaseInvoiceData, UpdateWarehousePurchaseInvoiceErrors, UpdateWarehousePurchaseInvoiceResponses, UpdateWarehouseWithdrawalData, UpdateWarehouseWithdrawalErrors, UpdateWarehouseWithdrawalResponses, UpdateWorkerData, UpdateWorkerErrors, UpdateWorkerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -866,8 +866,10 @@ export const getWarehouseWithdrawal = <ThrowOnError extends boolean = false>(opt
  * viaja en el body). Guarda de stock (misma tx): subir la cantidad valida contra el
  * disponible SIN contar este retiro; si excede → 409 WH-001. Bajarla siempre es segura
  * (devuelve stock). La unidad de flota se REEMPLAZA: a lo sumo una, los tres campos null
- * la quitan, mas de una → 400 WH-005. Anulado → 409 WH-008. If-Match obligatorio → 412
- * COM-004.
+ * la quitan, mas de una → 400 WH-005. Quien recibe y la unidad destino tienen que estar
+ * activos solo si cambian: un retiro conserva a quien lo recibio y su unidad aunque despues
+ * se hayan dado de baja; cambiarlos por uno que no existe o esta inactivo → 400 WH-004.
+ * Anulado → 409 WH-008. If-Match obligatorio → 412 COM-004.
  *
  */
 export const updateWarehouseWithdrawal = <ThrowOnError extends boolean = false>(options: Options<UpdateWarehouseWithdrawalData, ThrowOnError>): RequestResult<UpdateWarehouseWithdrawalResponses, UpdateWarehouseWithdrawalErrors, ThrowOnError> => (options.client ?? client).put<UpdateWarehouseWithdrawalResponses, UpdateWarehouseWithdrawalErrors, ThrowOnError>({
@@ -1297,28 +1299,260 @@ export const reactivateWorker = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Listar unidades de flota unificadas (tractos + carretas + escoltas)
+ * Listar las unidades de flota (tractos, carretas y escoltas)
  *
- * Vista unificada de los tres subtipos DISYUNTOS de la flota
- * (`public.tractors`, `public.trailers`, `public.escort_vehicles`). El
- * supertipo fisico `fleet_units` llega en la fase flota/RRHH; mientras tanto
- * la union se hace en codigo. Solo busqueda/seleccion, SIN creacion al vuelo
- * (RN-WH9). Sin paginar (flota chica). `id` es el id de la tabla del SUBTIPO:
- * la direccion de una unidad es el par `(kind, id)`. `kind` omitido = los
- * tres subtipos.
+ * Una sola lista para dos usos: los combos de Operaciones y de Almacén
+ * (`?kind=…&isActive=true`) y la pantalla "Flota" (con `q` y con los filtros).
+ * Sin paginar: la flota es chica. Sin creación al vuelo desde los combos: una unidad se crea solo desde "Flota".
  *
- * Lo consumen los dos modulos: almacen elige la unidad destino del retiro
- * (los tres subtipos) y operaciones elige tracto y carreta al asignar un
- * viaje (`?kind=TRACTOR` / `?kind=TRAILER`), por eso la respuesta incluye
- * `status` (disponibilidad). Las escoltas no participan de la asignacion de
- * viajes: su `status` viaja en null. Ademas de quienes asignan recursos,
- * `sales` puede consultarlos: registra y edita servicios.
+ * La dirección de una unidad es el par `(kind, id)`: cada tipo numera por su
+ * cuenta.
+ *
+ * `q` busca por palabras. Se parte por espacios y **cada palabra** tiene
+ * que estar contenida en la placa, la familia de la carreta (como se ve en
+ * pantalla: "plataforma extensible"), la descripción, la marca o el modelo
+ * de la unidad. Tienen que coincidir todas. No distingue mayúsculas, tildes
+ * ni guiones: `abc-123` encuentra `ABC123`.
+ *
+ * - `camacuna motor`: las camacunas con motor.
+ * - `camabaja`: todas las camabajas, con cualquier descripción.
+ * - `extensible`: las plataformas extensibles y toda carreta con
+ * "extensible" en la descripción.
+ * - `brazo grua`: el tracto cuya descripción dice "brazo grúa".
+ *
+ * Las palabras `con`, `de` e `y` se ignoran: `camacuna con motor` da lo
+ * mismo que `camacuna motor`. Si `q` no trae ninguna otra palabra, se
+ * busca con ellas (`con` encuentra "containera").
+ *
+ * El mínimo de 3 es de `q` entera, tal como llega: una palabra de 1 o 2
+ * letras vale (`motor 45`). Con 1 o 2 caracteres, `400 COM-001`; vacío,
+ * sin búsqueda. No busca por tipo de unidad (para eso está `kind`) ni por
+ * año. Cada palabra se busca en todos los campos: un número también puede
+ * coincidir con una placa.
+ *
+ * Orden: por tipo y, dentro, por placa.
+ *
+ * `status` (disponibilidad) viaja como hoy: ningún cuerpo lo escribe y el
+ * alta deja la unidad disponible. La disponibilidad queda fuera de este
+ * módulo.
+ *
+ * Orden de evaluación: `401` → `403 COM-003` → `404` sin cuerpo (`kind`
+ * fuera del enum) → `400 COM-001` (`q`) → `200`.
  *
  */
 export const listFleetUnits = <ThrowOnError extends boolean = false>(options?: Options<ListFleetUnitsData, ThrowOnError>): RequestResult<ListFleetUnitsResponses, ListFleetUnitsErrors, ThrowOnError> => (options?.client ?? client).get<ListFleetUnitsResponses, ListFleetUnitsErrors, ThrowOnError>({
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/fleet-units',
+    ...options
+});
+
+/**
+ * Crear una unidad de flota
+ *
+ * Crea un tracto, una carreta o una escolta. Queda activa y los combos de
+ * Operaciones y de Almacén la ofrecen desde la siguiente lectura.
+ *
+ * **Placa.** Obligatoria. Se quitan los espacios y los saltos de línea de
+ * cualquier tipo y el guion (`-`), y se pasa a mayúsculas: `abc-123` se
+ * guarda `ABC123`. Otra raya o un carácter invisible no se quitan. Tiene que quedar en 6 letras o
+ * números, con **al menos un dígito**; si no, `400 COM-001`. No se repite
+ * en ningún tipo, esté la otra unidad activa o de baja: `409 FLT-002`.
+ *
+ * No se crean unidades sin placa oficial: como la placa lleva un dígito,
+ * la respuesta trae `hasOfficialPlate` en `true`. Ese campo se calcula de
+ * la placa; si el cuerpo lo trae, se ignora.
+ *
+ * **Por tipo.** `brand` y `detail` (la descripción), opcionales en los
+ * tres. `TRACTOR` y `ESCORT`: además `model` y `year`, opcionales;
+ * `trailerFamily` no se envía. `TRAILER`: `trailerFamily` obligatoria;
+ * `model` y `year` no se envían. Un campo que no es del tipo es `400
+ * COM-001`. Una familia fuera de la lista es `400 FLT-005`.
+ *
+ * Marca, modelo y descripción se recortan (también los espacios, saltos y
+ * caracteres invisibles de Unicode) y, en blanco, se guardan nulos (en una
+ * carreta, un modelo en blanco cuenta como no enviado). El tope de cada
+ * texto se mide tal como llega. Un texto con el carácter nulo es `400
+ * COM-001`.
+ *
+ * `createdBy` es quien tiene la sesión: no viaja en el cuerpo. Tampoco
+ * `isActive`. Deja una fila `CREATED` en el rastro.
+ *
+ * Si la escritura no consigue lo que necesita dentro del tope de espera
+ * (en la práctica, la placa que está escribiendo otra operación), `409
+ * FLT-007`: es transitorio y no entra en la cadena de abajo.
+ *
+ * Orden: `401` → `403 COM-003` → `400 COM-001` → `400 FLT-005` → `403
+ * COM-003` (quien escribe, releído de la base: cuenta y trabajador activos
+ * y un cargo de los cuatro) → `409 FLT-002` → `201`. Un cuerpo que no se
+ * puede leer (un `kind` fuera del enum, un `year` que no es un número) sale
+ * como `400` sin cuerpo `Problem`.
+ *
+ */
+export const createFleetUnit = <ThrowOnError extends boolean = false>(options: Options<CreateFleetUnitData, ThrowOnError>): RequestResult<CreateFleetUnitResponses, CreateFleetUnitErrors, ThrowOnError> => (options.client ?? client).post<CreateFleetUnitResponses, CreateFleetUnitErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/fleet-units',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Ver una unidad de flota
+ *
+ * La ficha de una unidad, activa o de baja: sus datos, si está activa, el
+ * motivo de la baja, quién la creó (nulo en las unidades cargadas antes de
+ * este módulo), quién la modificó por última vez desde la aplicación y sus
+ * viajes en curso.
+ *
+ * `activeServices` son los viajes pendientes de inicio o en ruta que tienen
+ * la unidad como principal o como refuerzo, con su código y su estado, sin
+ * cliente, ruta ni precio, en orden de id. Sirve para
+ * avisar antes de una baja. En una escolta siempre está vacía.
+ *
+ * Un `kind` fuera del enum o un `id` que no es un entero de 32 bits responden `404` sin
+ * cuerpo; una unidad que no existe, `404 FLT-001`.
+ *
+ * Orden: `401` → `403 COM-003` → `404` sin cuerpo → `404 FLT-001` → `200`.
+ *
+ */
+export const getFleetUnit = <ThrowOnError extends boolean = false>(options: Options<GetFleetUnitData, ThrowOnError>): RequestResult<GetFleetUnitResponses, GetFleetUnitErrors, ThrowOnError> => (options.client ?? client).get<GetFleetUnitResponses, GetFleetUnitErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/fleet-units/{kind}/{id}',
+    ...options
+});
+
+/**
+ * Editar una unidad de flota y corregir su placa
+ *
+ * Reemplaza los datos de la unidad: un opcional ausente queda vacío. El
+ * tipo va en la ruta y no cambia; el estado tampoco, ni `isActive`, que no
+ * viajan en el cuerpo. Una unidad de baja también se edita.
+ *
+ * La placa, los campos de cada tipo y los textos se validan y se recortan
+ * como en el alta, salvo el dígito de la placa, que se exige solo si la
+ * placa cambia.
+ *
+ * **Cambiar la placa pide motivo.** Hay cambio si la placa normalizada es
+ * distinta de la guardada. Sin `plateChangeReason`, o con menos de 3
+ * caracteres después de recortarlo, `400 FLT-003`. La placa nueva lleva al
+ * menos un dígito; si no, `400 COM-001`. No se repite en ningún tipo, esté
+ * la otra unidad activa o de baja: `409 FLT-002`. Sin cambio de placa, el
+ * motivo se ignora, aunque su tope de 200 y el carácter nulo valen igual.
+ *
+ * **Unidad sin placa oficial** (`hasOfficialPlate` en `false`). Se edita
+ * mandando su código tal cual en `plate`: no hay cambio y no se mide el
+ * dígito. Cuando llega la placa, se manda en `plate` con su motivo: como
+ * lleva un dígito, la respuesta trae `hasOfficialPlate` en `true`.
+ *
+ * Rastro: una fila `FIELD_EDIT` por cada dato que cambió (marca, modelo,
+ * año, tipo de carreta o descripción) y una `PLATE_CHANGED` con la placa
+ * anterior, la nueva y el motivo. `updatedBy` pasa a ser quien tiene la
+ * sesión. Sin ningún cambio, `200` sin filas y sin mover `updatedBy` ni
+ * `updatedAt`.
+ *
+ * Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+ * del tope (otra operación la retiene; si cambia la placa, también un
+ * viaje o un retiro de almacén que se está guardando con ella en ese
+ * momento, u otra operación que está escribiendo la placa nueva),
+ * `409 FLT-007`: es transitorio y no entra en
+ * la cadena de abajo. Sin `If-Match`: si dos personas editan, queda la
+ * última.
+ *
+ * Orden: `401` → `403 COM-003` → `404` sin cuerpo → `400 COM-001` → `400
+ * FLT-005` → `404 FLT-001` → `403 COM-003` (quien escribe, releído de la
+ * base) → `400 COM-001` (placa nueva sin dígito) → `400 FLT-003` → `409
+ * FLT-002` → `200`. Un cuerpo que no se puede leer (un `year` que no es un
+ * número) sale como `400` sin cuerpo `Problem`, antes que el `404` de una
+ * ruta mal formada.
+ *
+ */
+export const updateFleetUnit = <ThrowOnError extends boolean = false>(options: Options<UpdateFleetUnitData, ThrowOnError>): RequestResult<UpdateFleetUnitResponses, UpdateFleetUnitErrors, ThrowOnError> => (options.client ?? client).put<UpdateFleetUnitResponses, UpdateFleetUnitErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/fleet-units/{kind}/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Dar de baja una unidad de flota
+ *
+ * Marca la unidad de baja, con su motivo, quién y cuándo. Una unidad de
+ * baja no se ofrece en los combos ni se acepta en viajes ni en retiros
+ * nuevos; los que ya la tenían la siguen mostrando.
+ *
+ * El motivo es obligatorio: al menos 3 caracteres después de recortar; si
+ * falta o es más corto, `400 FLT-004`. Sin cuerpo, `400 COM-001`.
+ *
+ * **Con viajes en curso se permite igual.** La respuesta trae en
+ * `activeServices` los viajes pendientes de inicio o en ruta que la
+ * tienen: desde ese momento `needsReassignment` vale `true` en cada uno.
+ * No existe una operación para cambiarles el tracto o la carreta.
+ *
+ * Rastro: una fila `DEACTIVATED` con el motivo. `updatedBy` y
+ * `deactivatedBy` pasan a ser quien tiene la sesión. Idempotente: sobre
+ * una unidad ya de baja responde `200` sin cambio, sin fila de rastro y
+ * sin tocar el motivo guardado, ni `updatedBy` ni `updatedAt`. No existe
+ * borrar.
+ *
+ * Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+ * del tope (otra operación retiene la unidad, o la cuenta de quien
+ * firma), `409 FLT-007`: es transitorio y no entra en la cadena de abajo.
+ * Un viaje o un retiro de almacén que se está guardando con la unidad no
+ * la retiene para la baja.
+ *
+ * Orden: `401` → `403 COM-003` → `404` sin cuerpo → `400 COM-001` → `400
+ * FLT-004` → `404 FLT-001` → `403 COM-003` (quien escribe, releído de la
+ * base) → `200`. Un cuerpo que no se puede leer sale como `400` sin cuerpo
+ * `Problem`, antes que el `404` de una ruta mal formada.
+ *
+ */
+export const deactivateFleetUnit = <ThrowOnError extends boolean = false>(options: Options<DeactivateFleetUnitData, ThrowOnError>): RequestResult<DeactivateFleetUnitResponses, DeactivateFleetUnitErrors, ThrowOnError> => (options.client ?? client).post<DeactivateFleetUnitResponses, DeactivateFleetUnitErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/fleet-units/{kind}/{id}/deactivate',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Reactivar una unidad de flota
+ *
+ * Vuelve a dejar activa la unidad y limpia los tres datos de la baja (el
+ * motivo, cuándo y quién): los combos la ofrecen otra vez, se acepta de
+ * nuevo en viajes y retiros, y los viajes en curso que la tienen dejan de
+ * pedir reasignación por ella. No pide motivo. Sin cuerpo: si llega uno, o
+ * cualquier `Content-Type`, se ignora.
+ *
+ * Rastro: una fila `REACTIVATED`, sin motivo. `updatedBy` pasa a ser quien
+ * tiene la sesión. Idempotente: sobre una unidad activa responde `200` sin
+ * cambio, sin fila de rastro y sin tocar `updatedBy` ni `updatedAt`.
+ *
+ * Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+ * del tope (otra operación retiene la unidad, o la cuenta de quien
+ * firma), `409 FLT-007`: es transitorio y no entra en la cadena de abajo.
+ * Un viaje o un retiro de almacén que se está guardando con la unidad no
+ * la retiene.
+ *
+ * Orden: `401` → `403 COM-003` → `404` sin cuerpo → `404 FLT-001` → `403
+ * COM-003` (quien escribe, releído de la base) → `200`.
+ *
+ */
+export const reactivateFleetUnit = <ThrowOnError extends boolean = false>(options: Options<ReactivateFleetUnitData, ThrowOnError>): RequestResult<ReactivateFleetUnitResponses, ReactivateFleetUnitErrors, ThrowOnError> => (options.client ?? client).post<ReactivateFleetUnitResponses, ReactivateFleetUnitErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/fleet-units/{kind}/{id}/reactivate',
     ...options
 });
 

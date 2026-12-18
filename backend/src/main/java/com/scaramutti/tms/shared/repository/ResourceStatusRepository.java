@@ -18,7 +18,8 @@ public class ResourceStatusRepository implements PanacheRepositoryBase<ResourceS
      * exactamente tres filas, en minuscula y con descripcion; la base de desarrollo tiene
      * seis, las tres en MAYUSCULA con descripcion y los ids mas bajos, y tres en minuscula sin
      * descripcion, con la misma forma exacta que inserta el fixture de pruebas cuando busca un
-     * nombre y no lo encuentra. Ninguna migracion ni el sembrador crean ninguna de las seis.
+     * nombre y no lo encuentra. Ninguna de las seis salio de una migracion: la que siembra el
+     * catalogo no inserta donde el nombre ya esta, en cualquier caja.
      *
      * <p>Comparar sin distinguir caja es lo unico que resuelve en los dos ambientes: buscar el
      * nombre en minuscula no encuentra nada en desarrollo, y buscarlo en mayuscula no

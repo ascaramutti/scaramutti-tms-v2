@@ -9,10 +9,11 @@ interface TestFormProps {
   error?: string
   disabled?: boolean
   autoComplete?: string
+  required?: boolean
 }
 
 /** Wrapper mínimo que provee un `register()` de react-hook-form válido. */
-function TestForm({ type, placeholder, error, disabled, autoComplete }: TestFormProps) {
+function TestForm({ type, placeholder, error, disabled, autoComplete, required }: TestFormProps) {
   const { register } = useForm<{ field: string }>()
   return (
     <TextField
@@ -23,6 +24,7 @@ function TestForm({ type, placeholder, error, disabled, autoComplete }: TestForm
       autoComplete={autoComplete}
       error={error}
       disabled={disabled}
+      required={required}
       register={register('field')}
     />
   )
@@ -100,5 +102,20 @@ describe('TextField', () => {
   it('autoComplete se aplica al input', () => {
     render(<TestForm autoComplete="username" />)
     expect(screen.getByLabelText(/campo de prueba/i)).toHaveAttribute('autocomplete', 'username')
+  })
+
+  it('obligatorio: lo anuncia y lo marca con un asterisco que no entra en el nombre', () => {
+    render(<TestForm required />)
+    const input = screen.getByRole('textbox', { name: 'Campo de prueba' })
+    expect(input).toHaveAttribute('aria-required', 'true')
+    const asterisco = screen.getByText('*', { exact: false, selector: 'label span' })
+    expect(asterisco).toHaveAttribute('aria-hidden', 'true')
+    expect(asterisco.textContent).toBe(' *')
+  })
+
+  it('sin la marca de obligatorio, ni aria-required ni asterisco', () => {
+    render(<TestForm />)
+    expect(screen.getByRole('textbox', { name: 'Campo de prueba' })).not.toHaveAttribute('aria-required')
+    expect(document.querySelector('label')?.textContent).toBe('Campo de prueba')
   })
 })

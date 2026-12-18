@@ -34,6 +34,8 @@ interface TextFieldProps {
   step?: number | 'any'
   /** Clases extra para el `<label>` (ej. reservar altura en grids multi-columna para alinear). */
   labelClassName?: string
+  /** Obligatorio: lo anuncia el lector de pantalla y lo marca un asterisco que no se lee. */
+  required?: boolean
   /** Registro de react-hook-form: `register('fieldName')`. */
   register: UseFormRegisterReturn
 }
@@ -62,6 +64,7 @@ export function TextField({
   max,
   step,
   labelClassName,
+  required,
   register,
 }: TextFieldProps) {
   const finalPlaceholder =
@@ -77,6 +80,7 @@ export function TextField({
     <div>
       <label htmlFor={id} className={cn(FIELD_LABEL, labelClassName)}>
         {label}
+        {required && <span aria-hidden="true"> *</span>}
       </label>
       <input
         id={id}
@@ -87,6 +91,7 @@ export function TextField({
         autoComplete={autoComplete}
         aria-invalid={!!error}
         aria-describedby={describedBy}
+        aria-required={required || undefined}
         disabled={disabled}
         placeholder={finalPlaceholder}
         onKeyDown={

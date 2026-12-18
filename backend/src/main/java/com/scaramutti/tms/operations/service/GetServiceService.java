@@ -22,7 +22,7 @@ import com.scaramutti.tms.shared.repository.ServiceAssignmentRepository.ServiceA
 import com.scaramutti.tms.shared.repository.ServiceEventRepository;
 import com.scaramutti.tms.shared.repository.ServiceRepository;
 import com.scaramutti.tms.shared.repository.ServiceRepository.ServiceAssignedResourcesRow;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -105,8 +105,10 @@ public class GetServiceService {
             resources.driverNeedsReassignment(),
             serviceServiceMapper.toFleetUnitRef(
                 FleetUnitKind.TRACTOR, resources.tractorId(), resources.tractorPlate()),
+            resources.tractorNeedsReassignment(),
             serviceServiceMapper.toFleetUnitRef(
                 FleetUnitKind.TRAILER, resources.trailerId(), resources.trailerPlate()),
+            resources.trailerNeedsReassignment(),
             toAdditionalResourceResponses(additionalResources, authorsById),
             toEventResponses(events, authorsById),
             summaryOf(service.createdBy, authorsById));

@@ -152,3 +152,15 @@ export const USER_ACCOUNT_ADMIN_ROLES: UserRole[] = [
   'operations_manager',
   'finance_manager',
 ]
+
+/**
+ * Quién mantiene la flota: la pantalla Flota y todo lo que cuelga de ella. Más estrecha que la lista de
+ * la API a propósito: la flota se lee también desde los combos de retiros y de viajes, pero su
+ * mantenimiento es solo de estos cuatro cargos.
+ */
+export const FLEET_MAINTENANCE_ROLES: UserRole[] = [
+  'admin',
+  'general_manager',
+  'operations_manager',
+  'finance_manager',
+]

@@ -3,6 +3,8 @@ package com.scaramutti.tms.warehouse.withdrawal.service;
 import com.scaramutti.tms.auth.dto.UserResponse;
 import com.scaramutti.tms.auth.security.CurrentUser;
 import com.scaramutti.tms.auth.service.UserLookup;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.shared.dto.PageResponse;
 import com.scaramutti.tms.shared.entity.AuditLog;
 import com.scaramutti.tms.shared.entity.EscortVehicle;
@@ -22,11 +24,9 @@ import com.scaramutti.tms.shared.repository.WithdrawalRepository;
 import com.scaramutti.tms.shared.repository.WorkerRepository;
 import com.scaramutti.tms.shared.util.DateUtils;
 import com.scaramutti.tms.shared.util.Etag;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
 import com.scaramutti.tms.warehouse.WarehouseError;
 import com.scaramutti.tms.warehouse.model.AuditChangeType;
 import com.scaramutti.tms.warehouse.model.AuditEntityType;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import com.scaramutti.tms.warehouse.model.WarehouseRecordStatus;
 import com.scaramutti.tms.warehouse.purchaseinvoice.dto.WarehouseEditTrace;
 import com.scaramutti.tms.warehouse.withdrawal.dto.WarehouseWithdrawalResponse;
@@ -306,7 +306,7 @@ public class WarehouseWithdrawalService {
     /**
      * Edición de un retiro (PUT /{id}). El producto es inmutable (no viaja en el body).
      * Orden de validación: 404 WH-003 (no existe) -> 409 WH-008 (anulado) -> 412 If-Match ->
-     * 400 WH-005 (a lo sumo una unidad) -> 400 WH-004 (trabajador y unidad de flota activos) ->
+     * 400 WH-005 (a lo sumo una unidad) -> 400 WH-004 (trabajador y unidad de flota activos, si cambian) ->
      * 409 WH-001 (solo si sube la cantidad, con el lock del producto) -> mutación + bump de
      * updatedAt + una fila FIELD_EDIT por campo cambiado.
      */
@@ -318,9 +318,13 @@ public class WarehouseWithdrawalService {
         Etag.verify(command.ifMatch(), withdrawal.updatedAt);
 
         rejectMultipleFleetUnits(command.tractorId(), command.trailerId(), command.escortVehicleId());
-        Worker newWorker = requireActiveWorker(command.receivedByWorkerId());
-        FleetUnitRef newFleetUnit = requireActiveFleetUnit(
-            command.tractorId(), command.trailerId(), command.escortVehicleId());
+        // Un retiro viejo no se congela porque su receptor o su unidad se dieron de baja despues.
+        Worker newWorker = Objects.equals(command.receivedByWorkerId(), withdrawal.receivedBy)
+            ? workerRepository.findById(withdrawal.receivedBy)
+            : requireActiveWorker(command.receivedByWorkerId());
+        FleetUnitRef newFleetUnit = keepsItsFleetUnit(withdrawal, command)
+            ? resolveFleetUnit(withdrawal)
+            : requireActiveFleetUnit(command.tractorId(), command.trailerId(), command.escortVehicleId());
         guardEditKeepsStockNonNegative(withdrawal, command.quantity());
 
         // Snapshot de los valores viejos para el diff de auditoría (ANTES de mutar).
@@ -345,6 +349,12 @@ public class WarehouseWithdrawalService {
         logFieldEdit(withdrawal.id, "observations", "Observaciones", oldObservations, command.observations(), reason, userId);
 
         return assembleWarehouseWithdrawalResponse(withdrawal);
+    }
+
+    private boolean keepsItsFleetUnit(Withdrawal withdrawal, UpdateWarehouseWithdrawalCommand command) {
+        return Objects.equals(withdrawal.tractorId, command.tractorId())
+            && Objects.equals(withdrawal.trailerId, command.trailerId())
+            && Objects.equals(withdrawal.escortVehicleId, command.escortVehicleId());
     }
 
     private void rejectIfCancelled(Withdrawal withdrawal) {

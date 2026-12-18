@@ -1,6 +1,8 @@
 package com.scaramutti.tms.operations.mapper;
 
 import com.scaramutti.tms.auth.dto.UserResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
+import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.operations.dto.ServiceAdditionalResourceResponse;
 import com.scaramutti.tms.operations.dto.ServiceDetailResponse;
 import com.scaramutti.tms.operations.dto.ServiceEventResponse;
@@ -23,8 +25,6 @@ import com.scaramutti.tms.shared.repository.ServiceAssignmentRepository.ServiceA
 import com.scaramutti.tms.shared.repository.ServiceReportRepository.ServiceAdditionalDriverRow;
 import com.scaramutti.tms.shared.repository.ServiceReportRepository.ServicesReportRow;
 import com.scaramutti.tms.shared.repository.ServiceRepository.ServiceListRow;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
-import com.scaramutti.tms.warehouse.model.FleetUnitKind;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -80,7 +80,9 @@ public interface ServiceServiceMapper {
     @Mapping(target = "driver",        source = "driver")
     @Mapping(target = "driverNeedsReassignment", source = "driverNeedsReassignment")
     @Mapping(target = "tractor",       source = "tractor")
+    @Mapping(target = "tractorNeedsReassignment", source = "tractorNeedsReassignment")
     @Mapping(target = "trailer",       source = "trailer")
+    @Mapping(target = "trailerNeedsReassignment", source = "trailerNeedsReassignment")
     @Mapping(target = "startDateTime", source = "service.startDateTime")
     @Mapping(target = "endDateTime",   source = "service.endDateTime")
     @Mapping(target = "additionalResources", source = "additionalResources")
@@ -92,7 +94,8 @@ public interface ServiceServiceMapper {
         Service service, ServiceClientSummary client, ServiceCargoTypeSummary cargoType,
         BigDecimal price, String currencyCode, boolean needsReassignment,
         ServiceDriverSummary driver, boolean driverNeedsReassignment,
-        FleetUnitRef tractor, FleetUnitRef trailer,
+        FleetUnitRef tractor, boolean tractorNeedsReassignment,
+        FleetUnitRef trailer, boolean trailerNeedsReassignment,
         List<ServiceAdditionalResourceResponse> additionalResources,
         List<ServiceEventResponse> events, ServiceUserSummary createdBy
     );
@@ -109,7 +112,9 @@ public interface ServiceServiceMapper {
             toServiceDriverSummary(row.driverId(), row.driverFullName()),
             row.driverNeedsReassignment(),
             toFleetUnitRef(FleetUnitKind.TRACTOR, row.tractorId(), row.tractorPlate()),
+            row.tractorNeedsReassignment(),
             toFleetUnitRef(FleetUnitKind.TRAILER, row.trailerId(), row.trailerPlate()),
+            row.trailerNeedsReassignment(),
             row.reason(),
             assignedBy,
             row.assignedAt());

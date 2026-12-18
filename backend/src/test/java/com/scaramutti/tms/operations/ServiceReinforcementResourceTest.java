@@ -447,8 +447,8 @@ class ServiceReinforcementResourceTest {
 
     /**
      * Y tampoco puede hacerlo un dato que salga de un catálogo que operaciones no escribe ni
-     * valida. El nombre del conductor es el vector realista: la placa no entra en el ataque porque
-     * su columna admite seis caracteres.
+     * valida. El nombre del conductor es el vector realista: la base no admite una placa con un
+     * salto de línea.
      */
     @Test
     void addResources_withNewlinesInADriverName_cannotForgeLogLines() {
@@ -465,22 +465,19 @@ class ServiceReinforcementResourceTest {
 
     /**
      * Y por las placas, que son DOS líneas de producción distintas de la del conductor: sacarles
-     * el aplastado no ponía rojo ningún caso. Salen de catálogos que operaciones no escribe ni
-     * valida.
+     * el aplastado no ponía rojo ningún caso. La base ya no admite una placa con un salto, así que
+     * no se siembra: operaciones la lee de un repositorio que se la entrega cambiada.
      */
     @ParameterizedTest
     @ValueSource(strings = {"TRACTOR", "TRAILER"})
     void addResources_withNewlinesInAPlate_cannotForgeLogLines(String kind) {
         long id = serviceInProgress();
-        // La columna admite seis caracteres, así que la línea falsa se planta con lo que entre.
-        // Arranca con "ZO" y NO con "Z\n": el barrido de respaldo de la limpieza busca
-        // ^Z[FTRO] + caracter de control, asi que una placa cuyo SEGUNDO caracter es el salto se
-        // le escapa. Si una corrida se aborta entre el seed y el @AfterEach, esa fila queda viva
-        // en una columna UNIQUE de la base compartida de dev, y la corrida
-        // siguiente revienta en el ARMADO por unicidad.
-        int unitId = "TRACTOR".equals(kind)
-            ? operationsFixtures.seedTractorWithPlate("ZO\nX9")
-            : operationsFixtures.seedTrailerWithPlate("ZO\nY9");
+        int unitId = "TRACTOR".equals(kind) ? operationsFixtures.seedTractor() : operationsFixtures.seedTrailer();
+        if ("TRACTOR".equals(kind)) {
+            operationsFixtures.readTractorWithPlate(unitId, "ZO\nX9");
+        } else {
+            operationsFixtures.readTrailerWithPlate(unitId, "ZO\nY9");
+        }
 
         addResources(id, "TRACTOR".equals(kind)
             ? payload(null, unitId, null)

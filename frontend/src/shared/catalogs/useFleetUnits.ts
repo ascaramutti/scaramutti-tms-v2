@@ -2,9 +2,6 @@ import { useQuery } from '@tanstack/react-query'
 import { listFleetUnits, type FleetUnitKind, type FleetUnitResponse } from '../../api'
 import { sharedCatalogKeys } from './queryKeys'
 
-/** La flota cambia poco: una carga sirve para varias aperturas del combobox. */
-const FLEET_UNITS_STALE_TIME_MS = 5 * 60_000
-
 interface UseFleetUnitsOptions {
   /**
    * Subtipo a traer. Omitido, vienen los tres (tractos, carretas y escoltas),
@@ -17,9 +14,8 @@ interface UseFleetUnitsOptions {
 }
 
 /**
- * Carga las unidades de flota activas. El contrato de `/fleet-units` NO acepta
- * `q`: la flota es chica y sin paginar, así que se trae entera y el combobox
- * filtra en cliente.
+ * Carga las unidades de flota activas. Sin `q`: la flota es chica y sin
+ * paginar, así que se trae entera y el combobox filtra en cliente.
  *
  * `isActive: true` no se parametriza porque una unidad dada de baja no se puede
  * ASIGNAR: ni a un retiro de almacén ni a un viaje de operaciones. Queda un caso
@@ -41,6 +37,8 @@ export function useFleetUnits({ kind }: UseFleetUnitsOptions = {}) {
       const { data } = await listFleetUnits({ query, throwOnError: true })
       return data ?? []
     },
-    staleTime: FLEET_UNITS_STALE_TIME_MS,
+    // Cada formulario que monta el campo vuelve a pedir la flota: así no ofrece una unidad que
+    // otro navegador dio de baja.
+    staleTime: 0,
   })
 }

@@ -1,13 +1,13 @@
 package com.scaramutti.tms.warehouse.withdrawal.mapper;
 
 import com.scaramutti.tms.auth.dto.UserResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
 import com.scaramutti.tms.shared.dto.WorkerResponse;
 import com.scaramutti.tms.shared.entity.Product;
 import com.scaramutti.tms.shared.entity.UnitOfMeasure;
 import com.scaramutti.tms.shared.entity.Withdrawal;
 import com.scaramutti.tms.shared.entity.Worker;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
 import com.scaramutti.tms.warehouse.product.dto.WarehouseProductSummary;
 import com.scaramutti.tms.warehouse.product.mapper.WarehouseProductSummaryMapping;
 import com.scaramutti.tms.warehouse.purchaseinvoice.dto.WarehouseEditTrace;
@@ -73,11 +73,9 @@ public interface WarehouseWithdrawalServiceMapper extends WarehouseProductSummar
     );
 
     /**
-     * Declaración gemela de {@code WorkerServiceMapper.toWorkerResponse}, que ahora vive en
-     * el módulo workers. El motivo original ya no vale: nacio para no cerrar un ciclo con
-     * sharedcatalogs, que importa warehouse.model.FleetUnitKind, y workers no importa nada
-     * de warehouse. Sigue duplicada porque unificarla es un cambio de estructura y esta
-     * mudanza no hace ninguno; queda anotado para cuando el modulo crezca.
+     * Declaración gemela de {@code WorkerServiceMapper.toWorkerResponse}, que vive en el
+     * módulo workers. Sigue duplicada porque unificarla es un cambio de estructura; queda
+     * anotado para cuando el modulo crezca.
      */
     @Mapping(target = "fullName", expression = "java(worker.fullName())")
     @Mapping(target = "position", source = "role.description")

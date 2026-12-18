@@ -1,11 +1,11 @@
 package com.scaramutti.tms.operations.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
 import com.scaramutti.tms.operations.dto.embedded.ServiceClientSummary;
 import com.scaramutti.tms.operations.dto.embedded.ServiceDriverSummary;
 import com.scaramutti.tms.operations.model.ServiceStatus;
 import com.scaramutti.tms.operations.model.TripScope;
-import com.scaramutti.tms.sharedcatalogs.fleetunit.dto.FleetUnitRef;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -47,8 +47,10 @@ public record ServiceSummaryResponse(
     ServiceStatus status,
 
     @Schema(description = "true si el viaje está pendiente de inicio o en ruta y algún recurso asignado ya no se "
-        + "puede asignar: el conductor principal o el de algún refuerzo (los vehículos no cuentan). Hay que "
-        + "reasignarlo; el detalle dice cuál. Se deriva en cada lectura, sin columna. Siempre presente")
+        + "puede asignar: el conductor, el tracto o la carreta, del viaje o de alguno de sus refuerzos. Un conductor "
+        + "no se puede asignar por baja del trabajador, ficha apagada o cargo distinto de conductor; un tracto o "
+        + "una carreta, si están de baja (su disponibilidad no cuenta). Hay que reasignarlo; el detalle dice cuál. "
+        + "Se deriva en cada lectura, sin columna. Siempre presente")
     boolean needsReassignment,
 
     @Schema(nullable = true, description = "Conductor asignado; null mientras el viaje esté pendiente de asignación")
