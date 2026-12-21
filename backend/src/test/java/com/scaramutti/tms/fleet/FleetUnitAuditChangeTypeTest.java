@@ -24,7 +24,7 @@ class FleetUnitAuditChangeTypeTest {
     @Test
     void theEnum_isExactlyTheCheckOfTheColumn() {
         Set<String> allowed = new TreeSet<>();
-        Matcher quoted = Pattern.compile("'([A-Z_]+)'").matcher((String) entityManager.createNativeQuery(
+        Matcher quoted = Pattern.compile("'([^']*)'").matcher((String) entityManager.createNativeQuery(
                 "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'chk_fleet_unit_audit_change'")
             .getSingleResult());
         while (quoted.find()) {

@@ -2,6 +2,7 @@ package com.scaramutti.tms.shared.entity;
 
 import com.scaramutti.tms.shared.exception.ConstraintViolations;
 import com.scaramutti.tms.shared.repository.EscortVehicleRepository;
+import com.scaramutti.tms.shared.repository.FleetDocumentRepository;
 import com.scaramutti.tms.shared.repository.FleetUnitAuditLogRepository;
 import com.scaramutti.tms.shared.repository.ResourceStatusRepository;
 import com.scaramutti.tms.shared.repository.TractorRepository;
@@ -20,19 +21,21 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Las entidades de la flota y la de su rastro escriben todas las columnas de sus tablas. Las placas
- * de estos casos empiezan con {@code ZM} y nunca se confirman.
+ * Las entidades de la flota, la de su rastro y la de sus documentos escriben todas las columnas de
+ * sus tablas. Las placas de estos casos empiezan con {@code ZM} y nunca se confirman.
  */
 @QuarkusTest
 class FleetUnitEntitiesTest {
@@ -40,6 +43,10 @@ class FleetUnitEntitiesTest {
     private static final OffsetDateTime LOADED_AT = OffsetDateTime.parse("2024-01-01T00:00:00Z");
     private static final OffsetDateTime CHANGED_AT = OffsetDateTime.parse("2024-06-07T08:09:10Z");
     private static final OffsetDateTime DEACTIVATED_AT = OffsetDateTime.parse("2025-03-04T05:06:07.123456Z");
+    private static final OffsetDateTime CORRECTED_AT = OffsetDateTime.parse("2025-08-09T10:11:12.654321Z");
+    private static final String DOCUMENT_COLUMNS = ", doc_type, expires_on, registered_by, registered_at ="
+        + " TIMESTAMPTZ '2024-01-01 00:00:00+00', corrected_by, corrected_at = TIMESTAMPTZ '2025-08-09"
+        + " 10:11:12.654321+00'";
     private static final String AUTHORSHIP = ", created_by, updated_by, created_at = TIMESTAMPTZ '2024-01-01"
         + " 00:00:00+00', updated_at = TIMESTAMPTZ '2024-06-07 08:09:10+00', deactivation_reason,"
         + " deactivated_at = TIMESTAMPTZ '2025-03-04 05:06:07.123456+00', deactivated_by";
@@ -49,11 +56,13 @@ class FleetUnitEntitiesTest {
     @Inject TrailerRepository trailerRepository;
     @Inject EscortVehicleRepository escortVehicleRepository;
     @Inject FleetUnitAuditLogRepository fleetUnitAuditLogRepository;
+    @Inject FleetDocumentRepository fleetDocumentRepository;
     @Inject ResourceStatusRepository resourceStatusRepository;
 
     /** Cada columna tiene su campo, con su mismo nombre: una columna nueva sin mapear lo pone en rojo. */
     @ParameterizedTest
-    @ValueSource(classes = {Tractor.class, Trailer.class, EscortVehicle.class, FleetUnitAuditLog.class})
+    @ValueSource(classes = {Tractor.class, Trailer.class, EscortVehicle.class, FleetUnitAuditLog.class,
+        FleetDocument.class})
     void theEntity_mapsEveryColumnOfItsTable_eachUnderItsOwnName(Class<?> entity) {
         Set<String> mapped = new TreeSet<>();
         for (Field field : entity.getDeclaredFields()) {
@@ -250,6 +259,121 @@ class FleetUnitEntitiesTest {
         });
     }
 
+    /** Un documento por cada tipo de unidad: cada uno escribe su columna y deja nulas las otras dos. */
+    @Test
+    void aDocument_isWrittenWithEveryField_forEachKindOfUnit() {
+        inRollback(() -> {
+            Tractor tractor = tractor("ZM0025");
+            Trailer trailer = trailer("ZM0026");
+            EscortVehicle escort = escortVehicle("ZM0027");
+            tractorRepository.persistAndFlush(tractor);
+            trailerRepository.persistAndFlush(trailer);
+            escortVehicleRepository.persistAndFlush(escort);
+            int registeredBy = anyAccountId();
+            int correctedBy = anotherAccountId();
+            assertNotEquals(registeredBy, correctedBy, "el caso pide dos cuentas para distinguir las dos columnas");
+
+            FleetDocument ofTheTractor = registeredDocument(registeredBy);
+            ofTheTractor.tractorId = tractor.id;
+            FleetDocument ofTheTrailer = registeredDocument(registeredBy);
+            ofTheTrailer.trailerId = trailer.id;
+            FleetDocument ofTheEscort = registeredDocument(registeredBy);
+            ofTheEscort.escortVehicleId = escort.id;
+            for (FleetDocument document : List.of(ofTheTractor, ofTheTrailer, ofTheEscort)) {
+                document.correctedBy = correctedBy;
+                document.correctedAt = CORRECTED_AT;
+            }
+            fleetDocumentRepository.persist(ofTheTractor, ofTheTrailer, ofTheEscort);
+            fleetDocumentRepository.flush();
+
+            String written = "|TECHNICAL_INSPECTION|2031-02-03|" + registeredBy + "|t|" + correctedBy + "|t";
+            assertEquals(tractor.id + "|-|-" + written, rowOf("fleet_documents", ofTheTractor.id,
+                "tractor_id, coalesce(trailer_id::text, '-'), coalesce(escort_vehicle_id::text, '-')"
+                    + DOCUMENT_COLUMNS));
+            assertEquals("-|" + trailer.id + "|-" + written, rowOf("fleet_documents", ofTheTrailer.id,
+                "coalesce(tractor_id::text, '-'), trailer_id, coalesce(escort_vehicle_id::text, '-')"
+                    + DOCUMENT_COLUMNS));
+            assertEquals("-|-|" + escort.id + written, rowOf("fleet_documents", ofTheEscort.id,
+                "coalesce(tractor_id::text, '-'), coalesce(trailer_id::text, '-'), escort_vehicle_id"
+                    + DOCUMENT_COLUMNS));
+        });
+    }
+
+    /** Sin corregir, el documento nace con su marca truncada a microsegundos y sin datos de correccion. */
+    @Test
+    void aDocument_isBornWithItsMark_andWithoutCorrection() {
+        inRollback(() -> {
+            Tractor tractor = tractor("ZM0028");
+            tractorRepository.persistAndFlush(tractor);
+            FleetDocument born = new FleetDocument();
+            born.tractorId = tractor.id;
+            born.docType = "SOAT";
+            born.expiresOn = LocalDate.parse("2031-02-03");
+            born.registeredBy = anyAccountId();
+            fleetDocumentRepository.persistAndFlush(born);
+
+            assertNotNull(born.registeredAt);
+            assertEquals(0, born.registeredAt.getNano() % 1000, "la marca no esta truncada a microsegundos");
+            assertEquals("t|-|-", rowOf("fleet_documents", born.id, "registered_at = TIMESTAMPTZ '"
+                + born.registeredAt + "', coalesce(corrected_by::text, '-'), coalesce(corrected_at::text, '-')"));
+        });
+    }
+
+    /**
+     * Cada documento pasa a otra unidad de su mismo tipo, con otro tipo de documento y otro registro,
+     * todos valores que la tabla aceptaria: si quedan los del alta es porque la entidad no los escribe.
+     */
+    @Test
+    void aCorrection_writesTheDateItsAuthorAndItsMoment_andTheEntityLeavesTheUnitTheTypeAndTheRegistration() {
+        inRollback(() -> {
+            Tractor tractor = tractor("ZM0029");
+            Tractor otherTractor = tractor("ZM0030");
+            Trailer trailer = trailer("ZM0031");
+            Trailer otherTrailer = trailer("ZM0032");
+            EscortVehicle escort = escortVehicle("ZM0033");
+            EscortVehicle otherEscort = escortVehicle("ZM0034");
+            tractorRepository.persist(tractor, otherTractor);
+            trailerRepository.persist(trailer, otherTrailer);
+            escortVehicleRepository.persist(escort, otherEscort);
+            entityManager.flush();
+            int registeredBy = anyAccountId();
+            int correctedBy = anotherAccountId();
+            assertNotEquals(registeredBy, correctedBy, "el caso pide dos cuentas para distinguir las dos columnas");
+            FleetDocument ofTheTractor = registeredDocument(registeredBy);
+            ofTheTractor.tractorId = tractor.id;
+            FleetDocument ofTheTrailer = registeredDocument(registeredBy);
+            ofTheTrailer.trailerId = trailer.id;
+            FleetDocument ofTheEscort = registeredDocument(registeredBy);
+            ofTheEscort.escortVehicleId = escort.id;
+            fleetDocumentRepository.persist(ofTheTractor, ofTheTrailer, ofTheEscort);
+            fleetDocumentRepository.flush();
+
+            for (FleetDocument document : List.of(ofTheTractor, ofTheTrailer, ofTheEscort)) {
+                document.expiresOn = LocalDate.parse("2032-04-05");
+                document.correctedBy = correctedBy;
+                document.correctedAt = CORRECTED_AT;
+                document.docType = "CIRCULATION_CARD";
+                document.registeredBy = correctedBy;
+                document.registeredAt = CHANGED_AT;
+            }
+            ofTheTractor.tractorId = otherTractor.id;
+            ofTheTrailer.trailerId = otherTrailer.id;
+            ofTheEscort.escortVehicleId = otherEscort.id;
+            entityManager.flush();
+
+            String corrected = "|TECHNICAL_INSPECTION|2032-04-05|" + registeredBy + "|t|" + correctedBy + "|t";
+            assertEquals(tractor.id + "|-|-" + corrected, rowOf("fleet_documents", ofTheTractor.id,
+                "tractor_id, coalesce(trailer_id::text, '-'), coalesce(escort_vehicle_id::text, '-')"
+                    + DOCUMENT_COLUMNS));
+            assertEquals("-|" + trailer.id + "|-" + corrected, rowOf("fleet_documents", ofTheTrailer.id,
+                "coalesce(tractor_id::text, '-'), trailer_id, coalesce(escort_vehicle_id::text, '-')"
+                    + DOCUMENT_COLUMNS));
+            assertEquals("-|-|" + escort.id + corrected, rowOf("fleet_documents", ofTheEscort.id,
+                "coalesce(tractor_id::text, '-'), coalesce(trailer_id::text, '-'), escort_vehicle_id"
+                    + DOCUMENT_COLUMNS));
+        });
+    }
+
     /** La placa que ya esta en otra tabla llega al codigo como una violacion con su nombre. */
     @Test
     void aPlateOfAnotherTable_reachesTheCodeAsANamedConstraintViolation() {
@@ -310,12 +434,26 @@ class FleetUnitEntitiesTest {
         return row;
     }
 
+    private FleetDocument registeredDocument(int registeredBy) {
+        FleetDocument document = new FleetDocument();
+        document.docType = "TECHNICAL_INSPECTION";
+        document.expiresOn = LocalDate.parse("2031-02-03");
+        document.registeredBy = registeredBy;
+        document.registeredAt = LOADED_AT;
+        return document;
+    }
+
     private int availableId() {
         return resourceStatusRepository.findByNameIgnoringCase("available").orElseThrow().id;
     }
 
     private int anyAccountId() {
         return ((Number) entityManager.createNativeQuery("SELECT min(id) FROM public.users").getSingleResult())
+            .intValue();
+    }
+
+    private int anotherAccountId() {
+        return ((Number) entityManager.createNativeQuery("SELECT max(id) FROM public.users").getSingleResult())
             .intValue();
     }
 
