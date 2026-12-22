@@ -45,6 +45,8 @@ public class FleetUnitWriteLock {
     private static final Set<String> PLATE_CONSTRAINTS = Set.of(
         "tractors_plate_key", "trailers_plate_key", "escort_vehicles_plate_key", "fleet_units_plate_key");
 
+    private static final String DOCUMENT_APPLIES_CONSTRAINT = "chk_fleet_documents_applies";
+
     @ConfigProperty(name = PROPERTY)
     int lockTimeoutMillis;
 
@@ -94,6 +96,10 @@ public class FleetUnitWriteLock {
         Optional<ConstraintViolationException> violation = ConstraintViolations.of(e);
         if (violation.isPresent()) {
             String constraintName = ConstraintViolations.nameOf(violation.get());
+            if (DOCUMENT_APPLIES_CONSTRAINT.equals(constraintName)) {
+                LOG.warnf("Documento de una unidad de flota: choco %s", constraintName);
+                return FleetError.DOCUMENT_NOT_APPLICABLE.toException();
+            }
             if (constraintName == null || !PLATE_CONSTRAINTS.contains(constraintName)) {
                 return e;
             }

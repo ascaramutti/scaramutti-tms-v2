@@ -1,9 +1,13 @@
 package com.scaramutti.tms.fleet.service;
 
+import com.scaramutti.tms.auth.security.CurrentUser;
 import com.scaramutti.tms.fleet.dto.FleetUnitDocumentTypeStatus;
 import com.scaramutti.tms.fleet.dto.FleetUnitDocumentsResponse;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
+import com.scaramutti.tms.fleet.model.FleetDocumentType;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.cmd.RegisterFleetDocumentCommand;
+import com.scaramutti.tms.shared.entity.Tractor;
 import com.scaramutti.tms.shared.exception.ApiException;
 import com.scaramutti.tms.shared.repository.FleetDocumentRepository;
 import com.scaramutti.tms.shared.repository.FleetDocumentRepository.FleetDocumentRow;
@@ -16,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mapstruct.factory.Mappers;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,10 +34,13 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
-/** Los documentos de una unidad con los repositorios simulados y el mapper real: el instante lo pone el caso. */
 @ExtendWith(MockitoExtension.class)
 class FleetDocumentServiceTest {
 
@@ -42,6 +50,9 @@ class FleetDocumentServiceTest {
 
     @Mock FleetUnitRepository fleetUnitRepository;
     @Mock FleetDocumentRepository fleetDocumentRepository;
+    @Mock FleetUnitService fleetUnitService;
+    @Mock FleetUnitWriteLock fleetUnitWriteLock;
+    @Mock CurrentUser currentUser;
     @InjectMocks FleetDocumentService fleetDocumentService;
 
     @BeforeEach
@@ -100,9 +111,64 @@ class FleetDocumentServiceTest {
         verifyNoInteractions(fleetDocumentRepository);
     }
 
+    /** Quien ya no escribe se rechaza antes de tomar la fila: no la retiene. */
+    @Test
+    void register_checksTheUnitAndTheWriter_thenTakesTheRow_thenWrites() {
+        unitExists(FleetUnitKind.TRACTOR, 5);
+        when(fleetUnitService.exists(FleetUnitKind.TRACTOR, 5)).thenReturn(true);
+        when(fleetUnitWriteLock.lockThenFind(Tractor.class, 5)).thenReturn(Optional.of(tractor(true)));
+
+        fleetDocumentService.registerFleetUnitDocument(soatOf(5));
+
+        InOrder order = inOrder(fleetUnitService, fleetUnitWriteLock, fleetUnitRepository);
+        order.verify(fleetUnitService).exists(FleetUnitKind.TRACTOR, 5);
+        order.verify(fleetUnitService).rejectDisabledWriter();
+        order.verify(fleetUnitWriteLock).lockThenFind(Tractor.class, 5);
+        order.verify(fleetUnitWriteLock).writeTranslatingConflicts(any());
+        order.verify(fleetUnitRepository).findDetail(FleetUnitKind.TRACTOR, 5);
+    }
+
+    @Test
+    void register_aUnitThatDisappearsBeforeItsRowIsTaken_isNotFound_andWritesNothing() {
+        when(fleetUnitService.exists(FleetUnitKind.TRACTOR, 5)).thenReturn(true);
+        when(fleetUnitWriteLock.lockThenFind(Tractor.class, 5)).thenReturn(Optional.empty());
+
+        assertEquals("FLT-001", assertThrows(ApiException.class,
+            () -> fleetDocumentService.registerFleetUnitDocument(soatOf(5))).code());
+        verifyNoMoreInteractions(fleetUnitWriteLock);
+        verifyNoInteractions(fleetDocumentRepository);
+    }
+
+    /** Una baja que entra mientras el registro espera: antes de tomar la fila, la unidad figuraba activa. */
+    @Test
+    void register_aUnitThatIsDeactivatedWhileItsRowIsAwaited_isRejected_andWritesNothing() {
+        when(fleetUnitService.exists(FleetUnitKind.TRACTOR, 5)).thenReturn(true);
+        lenient().when(fleetUnitRepository.findDetail(FleetUnitKind.TRACTOR, 5)).thenReturn(Optional.of(detailOf(5)));
+        when(fleetUnitWriteLock.lockThenFind(Tractor.class, 5)).thenReturn(Optional.of(tractor(false)));
+
+        assertEquals("FLT-010", assertThrows(ApiException.class,
+            () -> fleetDocumentService.registerFleetUnitDocument(soatOf(5))).code());
+        verifyNoMoreInteractions(fleetUnitWriteLock);
+        verifyNoInteractions(fleetDocumentRepository);
+    }
+
+    private static Tractor tractor(boolean isActive) {
+        Tractor tractor = new Tractor();
+        tractor.isActive = isActive;
+        return tractor;
+    }
+
+    private static RegisterFleetDocumentCommand soatOf(int tractorId) {
+        return new RegisterFleetDocumentCommand(FleetUnitKind.TRACTOR, tractorId, FleetDocumentType.SOAT, EXPIRY);
+    }
+
     private void unitExists(FleetUnitKind kind, int id) {
-        when(fleetUnitRepository.findDetail(kind, id)).thenReturn(Optional.of(new FleetUnitDetailRow(id, "ZF1990",
-            null, null, null, null, null, true, null, null, null, null, REGISTERED_AT, null, REGISTERED_AT)));
+        when(fleetUnitRepository.findDetail(kind, id)).thenReturn(Optional.of(detailOf(id)));
+    }
+
+    private static FleetUnitDetailRow detailOf(int id) {
+        return new FleetUnitDetailRow(id, "ZF1990", null, null, null, null, null, true, null, null, null, null,
+            REGISTERED_AT, null, REGISTERED_AT);
     }
 
     private static FleetDocumentRow document(long id, String docType, LocalDate expiresOn) {

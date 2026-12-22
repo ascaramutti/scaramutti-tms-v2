@@ -1,5 +1,6 @@
 package com.scaramutti.tms.fleet.api;
 
+import com.scaramutti.tms.fleet.dto.FleetDocumentRegisterRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDeactivateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
@@ -74,6 +75,20 @@ public class FleetUnitResource {
     ) {
         return CacheHeaders.notStored(
             RestResponse.ResponseBuilder.ok(fleetDocumentService.listFleetUnitDocuments(kind, id)));
+    }
+
+    @POST
+    @Path("/{kind}/{id}/documents")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDocumentsResponse> registerFleetUnitDocument(
+        @PathParam("kind") FleetUnitKind kind,
+        @PathParam("id")   Integer id,
+        @Valid @NotNull FleetDocumentRegisterRequest fleetDocumentRegisterRequest
+    ) {
+        FleetUnitDocumentsResponse documents = fleetDocumentService.registerFleetUnitDocument(
+            fleetUnitResourceMapper.toRegisterFleetDocumentCommand(kind, id, fleetDocumentRegisterRequest));
+        return CacheHeaders.notStored(RestResponse.ResponseBuilder.create(RestResponse.Status.CREATED, documents));
     }
 
     @POST

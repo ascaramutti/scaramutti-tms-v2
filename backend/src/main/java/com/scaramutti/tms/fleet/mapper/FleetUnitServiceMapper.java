@@ -14,6 +14,8 @@ import com.scaramutti.tms.fleet.model.FleetDocumentType;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.model.TrailerFamily;
 import com.scaramutti.tms.fleet.service.FleetPlates;
+import com.scaramutti.tms.fleet.service.cmd.RegisterFleetDocumentCommand;
+import com.scaramutti.tms.shared.entity.FleetDocument;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
 import com.scaramutti.tms.shared.repository.FleetDocumentRepository.FleetDocumentRow;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
@@ -62,6 +64,19 @@ public interface FleetUnitServiceMapper {
         FleetDocumentRow current, List<FleetDocumentRow> history);
 
     FleetDocumentResponse toFleetDocumentResponse(FleetDocumentRow fleetDocumentRow);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "tractorId",
+        expression = "java(command.kind() == FleetUnitKind.TRACTOR ? command.id() : null)")
+    @Mapping(target = "trailerId",
+        expression = "java(command.kind() == FleetUnitKind.TRAILER ? command.id() : null)")
+    @Mapping(target = "escortVehicleId",
+        expression = "java(command.kind() == FleetUnitKind.ESCORT ? command.id() : null)")
+    @Mapping(target = "docType", source = "command.type")
+    @Mapping(target = "registeredAt", ignore = true)
+    @Mapping(target = "correctedBy", ignore = true)
+    @Mapping(target = "correctedAt", ignore = true)
+    FleetDocument toFleetDocumentEntity(RegisterFleetDocumentCommand command, Integer registeredBy);
 
     default FleetResourceStatus toFleetResourceStatus(String catalogName) {
         return FleetResourceStatus.fromCatalogName(catalogName);
