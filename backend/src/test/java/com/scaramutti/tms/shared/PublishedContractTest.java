@@ -450,6 +450,79 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_declaresWhoReadsTheDocumentsOfAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String path = "paths.'/fleet-units/{kind}/{id}/documents'.";
+        String get = path + "get.";
+        assertEquals("listFleetUnitDocuments", contract.getString(get + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(get + "'x-required-roles'"));
+        assertEquals("path|true|#/components/schemas/FleetUnitKind|path|true|integer|int32",
+            String.join("|", List.of("[0].in", "[0].required", "[0].schema.$ref", "[1].in", "[1].required",
+                    "[1].schema.type", "[1].schema.format").stream()
+                .map(field -> contract.getString(path + "parameters" + field)).toList()));
+        assertEquals(Set.of("200", "401", "403", "404"), contract.getMap(get + "responses").keySet());
+        assertEquals("#/components/schemas/FleetUnitDocumentsResponse",
+            contract.getString(get + "responses.'200'.content.'application/json'.schema.$ref"));
+        assertThat(contract.getString(get + "responses.'200'.headers.'Cache-Control'.description"),
+            containsString("no-store"));
+        assertThat(contract.getString(get + "responses.'200'.headers.Vary.description"),
+            containsString("Authorization"));
+        assertEquals(List.of("#/components/responses/Unauthorized", "#/components/responses/Forbidden",
+                "#/components/responses/NotFound"),
+            List.of("401", "403", "404").stream()
+                .map(status -> contract.getString(get + "responses.'" + status + "'.$ref")).toList());
+    }
+
+    @Test
+    void publishedContract_aDocumentOfAUnitIsRequiredOrOptional_andItsEmptyFieldsAdmitNull() {
+        JsonPath contract = publishedContract();
+        String schemas = "components.schemas.";
+        assertEquals(List.of("REQUIRED", "OPTIONAL"), contract.getList(schemas + "FleetDocumentRequirement.enum"));
+        assertEquals(List.of("SOAT", "TECHNICAL_INSPECTION", "CIRCULATION_CARD", "TINTED_WINDOWS_PERMIT"),
+            contract.getList(schemas + "FleetDocumentType.enum"));
+        assertEquals(List.of("VALID", "EXPIRING", "EXPIRED", "UNREGISTERED", "OPTIONAL_UNREGISTERED",
+            "NOT_APPLICABLE"), contract.getList(schemas + "FleetDocumentStatus.enum"));
+        assertEquals(List.of("unit", "isActive", "asOf", "documents"),
+            contract.getList(schemas + "FleetUnitDocumentsResponse.required"));
+        assertEquals(List.of("type", "requirement", "status", "history"),
+            contract.getList(schemas + "FleetUnitDocumentTypeStatus.required"));
+        assertEquals(List.of("id", "expiresOn", "registeredBy", "registeredAt"),
+            contract.getList(schemas + "FleetDocumentResponse.required"));
+        String entry = schemas + "FleetUnitDocumentTypeStatus.properties.";
+        String document = schemas + "FleetDocumentResponse.properties.";
+        assertEquals(List.of(Map.of("$ref", "#/components/schemas/FleetDocumentResponse"), Map.of("type", "null")),
+            contract.getList(entry + "current.anyOf"));
+        assertEquals(List.of(Map.of("$ref", "#/components/schemas/UserRef"), Map.of("type", "null")),
+            contract.getList(document + "correctedBy.anyOf"));
+        assertEquals(List.of("integer", "null"), contract.getList(entry + "daysUntilExpiry.type"));
+        assertEquals(List.of("string", "null"), contract.getList(document + "correctedAt.type"));
+        assertEquals("date|date|#/components/schemas/UserRef|#/components/schemas/FleetUnitRef",
+            contract.getString(document + "expiresOn.format") + "|"
+                + contract.getString(schemas + "FleetUnitDocumentsResponse.properties.asOf.format") + "|"
+                + contract.getString(document + "registeredBy.$ref") + "|"
+                + contract.getString(schemas + "FleetUnitDocumentsResponse.properties.unit.$ref"));
+        assertEquals("FleetDocumentType|FleetDocumentRequirement|FleetDocumentStatus|FleetDocumentResponse"
+                + "|FleetUnitDocumentTypeStatus",
+            String.join("|", List.of(entry + "type.$ref", entry + "requirement.$ref", entry + "status.$ref",
+                    entry + "history.items.$ref",
+                    schemas + "FleetUnitDocumentsResponse.properties.documents.items.$ref")
+                .stream().map(path -> contract.getString(path).replace("#/components/schemas/", "")).toList()));
+        assertEquals("string|string|string|string|string|string",
+            String.join("|", List.of(schemas + "FleetDocumentType.type", schemas + "FleetDocumentRequirement.type",
+                    schemas + "FleetDocumentStatus.type", document + "expiresOn.type", document + "registeredAt.type",
+                    schemas + "FleetUnitDocumentsResponse.properties.asOf.type")
+                .stream().map(path -> String.valueOf(contract.getString(path))).toList()));
+        assertEquals("integer|int64|date-time|date-time|boolean|array|array",
+            contract.getString(document + "id.type") + "|" + contract.getString(document + "id.format") + "|"
+                + contract.getString(document + "registeredAt.format") + "|"
+                + contract.getString(document + "correctedAt.format") + "|"
+                + contract.getString(schemas + "FleetUnitDocumentsResponse.properties.isActive.type") + "|"
+                + contract.getString(entry + "history.type") + "|"
+                + contract.getString(schemas + "FleetUnitDocumentsResponse.properties.documents.type"));
+    }
+
+    @Test
     void publishedContract_declaresWhoCreatesAFleetUnit() {
         JsonPath contract = publishedContract();
         String post = "paths.'/fleet-units'.post.";

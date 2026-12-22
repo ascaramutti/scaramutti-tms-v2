@@ -3,10 +3,12 @@ package com.scaramutti.tms.fleet.api;
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDeactivateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitDocumentsResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitUpdateRequest;
 import com.scaramutti.tms.fleet.mapper.FleetUnitResourceMapper;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.FleetDocumentService;
 import com.scaramutti.tms.fleet.service.FleetUnitService;
 import com.scaramutti.tms.shared.util.CacheHeaders;
 import jakarta.annotation.security.RolesAllowed;
@@ -36,6 +38,7 @@ import java.util.List;
 public class FleetUnitResource {
 
     @Inject FleetUnitService fleetUnitService;
+    @Inject FleetDocumentService fleetDocumentService;
     @Inject FleetUnitResourceMapper fleetUnitResourceMapper;
 
     @GET
@@ -60,6 +63,17 @@ public class FleetUnitResource {
         @PathParam("id")   Integer id
     ) {
         return CacheHeaders.notStored(RestResponse.ResponseBuilder.ok(fleetUnitService.getFleetUnit(kind, id)));
+    }
+
+    @GET
+    @Path("/{kind}/{id}/documents")
+    @RolesAllowed({"admin", "general_manager", "operations_manager", "finance_manager"})
+    public RestResponse<FleetUnitDocumentsResponse> listFleetUnitDocuments(
+        @PathParam("kind") FleetUnitKind kind,
+        @PathParam("id")   Integer id
+    ) {
+        return CacheHeaders.notStored(
+            RestResponse.ResponseBuilder.ok(fleetDocumentService.listFleetUnitDocuments(kind, id)));
     }
 
     @POST

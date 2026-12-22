@@ -1,13 +1,21 @@
 package com.scaramutti.tms.fleet.mapper;
 
+import com.scaramutti.tms.fleet.dto.FleetDocumentResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitActiveService;
 import com.scaramutti.tms.fleet.dto.FleetUnitAuthorRef;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitDocumentTypeStatus;
+import com.scaramutti.tms.fleet.dto.FleetUnitDocumentsResponse;
+import com.scaramutti.tms.fleet.dto.FleetUnitRef;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
+import com.scaramutti.tms.fleet.model.FleetDocumentRequirement;
+import com.scaramutti.tms.fleet.model.FleetDocumentStatus;
+import com.scaramutti.tms.fleet.model.FleetDocumentType;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
 import com.scaramutti.tms.fleet.model.TrailerFamily;
 import com.scaramutti.tms.fleet.service.FleetPlates;
 import com.scaramutti.tms.shared.mapper.SharedMapperConfig;
+import com.scaramutti.tms.shared.repository.FleetDocumentRepository.FleetDocumentRow;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitRow;
 import com.scaramutti.tms.shared.repository.ServiceRepository.FleetUnitActiveServiceRow;
@@ -16,6 +24,7 @@ import com.scaramutti.tms.sharedcatalogs.model.FleetResourceStatus;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -41,6 +50,18 @@ public interface FleetUnitServiceMapper {
     FleetUnitActiveService toFleetUnitActiveService(FleetUnitActiveServiceRow activeServiceRow);
 
     FleetUnitAuthorRef toFleetUnitAuthorRef(UserRefRow userRefRow);
+
+    @Mapping(target = "unit", expression = "java(toFleetUnitRef(kind, row))")
+    FleetUnitDocumentsResponse toFleetUnitDocumentsResponse(FleetUnitKind kind, FleetUnitDetailRow row, LocalDate asOf,
+        List<FleetUnitDocumentTypeStatus> documents);
+
+    FleetUnitRef toFleetUnitRef(FleetUnitKind kind, FleetUnitDetailRow row);
+
+    FleetUnitDocumentTypeStatus toFleetUnitDocumentTypeStatus(FleetDocumentType type,
+        FleetDocumentRequirement requirement, FleetDocumentStatus status, Integer daysUntilExpiry,
+        FleetDocumentRow current, List<FleetDocumentRow> history);
+
+    FleetDocumentResponse toFleetDocumentResponse(FleetDocumentRow fleetDocumentRow);
 
     default FleetResourceStatus toFleetResourceStatus(String catalogName) {
         return FleetResourceStatus.fromCatalogName(catalogName);
