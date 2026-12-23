@@ -45,6 +45,23 @@ public class FleetDocumentRepository implements PanacheRepositoryBase<FleetDocum
         return rows.stream().map(FleetDocumentRepository::toFleetDocumentRow).toList();
     }
 
+    public boolean existsInUnit(FleetUnitKind kind, Integer unitId, Long documentId) {
+        return count(unitAttributeOf(kind) + " = ?1 and id = ?2", unitId, documentId) > 0;
+    }
+
+    public boolean hasNewerOfItsType(FleetUnitKind kind, Integer unitId, FleetDocument document) {
+        return count(unitAttributeOf(kind) + " = ?1 and docType = ?2 and id > ?3", unitId, document.docType,
+            document.id) > 0;
+    }
+
+    private static String unitAttributeOf(FleetUnitKind kind) {
+        return switch (kind) {
+            case TRACTOR -> "tractorId";
+            case TRAILER -> "trailerId";
+            case ESCORT -> "escortVehicleId";
+        };
+    }
+
     private static FleetDocumentRow toFleetDocumentRow(Tuple row) {
         Object correctedAt = row.get("corrected_at");
         return new FleetDocumentRow(

@@ -9,20 +9,26 @@ import static com.scaramutti.tms.fleet.model.FleetDocumentRequirement.REQUIRED;
  * carreta y un escolta lo llevan: la restriccion de la tabla repite solo el "no aplica".
  */
 public enum FleetDocumentType {
-    SOAT(REQUIRED, NOT_APPLICABLE, REQUIRED),
-    TECHNICAL_INSPECTION(REQUIRED, REQUIRED, REQUIRED),
-    CIRCULATION_CARD(REQUIRED, REQUIRED, OPTIONAL),
-    TINTED_WINDOWS_PERMIT(NOT_APPLICABLE, NOT_APPLICABLE, OPTIONAL);
+    SOAT("SOAT", REQUIRED, NOT_APPLICABLE, REQUIRED),
+    TECHNICAL_INSPECTION("Certificado de revisión técnica", REQUIRED, REQUIRED, REQUIRED),
+    CIRCULATION_CARD("Tarjeta de circulación", REQUIRED, REQUIRED, OPTIONAL),
+    TINTED_WINDOWS_PERMIT("Permiso de lunas", NOT_APPLICABLE, NOT_APPLICABLE, OPTIONAL);
 
+    private final String label;
     private final FleetDocumentRequirement forTractors;
     private final FleetDocumentRequirement forTrailers;
     private final FleetDocumentRequirement forEscorts;
 
-    FleetDocumentType(FleetDocumentRequirement forTractors, FleetDocumentRequirement forTrailers,
+    FleetDocumentType(String label, FleetDocumentRequirement forTractors, FleetDocumentRequirement forTrailers,
             FleetDocumentRequirement forEscorts) {
+        this.label = label;
         this.forTractors = forTractors;
         this.forTrailers = forTrailers;
         this.forEscorts = forEscorts;
+    }
+
+    public String label() {
+        return label;
     }
 
     public FleetDocumentRequirement requirementFor(FleetUnitKind kind) {

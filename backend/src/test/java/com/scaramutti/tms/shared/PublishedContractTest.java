@@ -512,6 +512,48 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_declaresWhoCorrectsADocumentOfAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String path = "paths.'/fleet-units/{kind}/{id}/documents/{documentId}'.";
+        String put = path + "put.";
+        assertEquals("correctFleetUnitDocument", contract.getString(put + "operationId"));
+        assertEquals("kind|path|true|#/components/schemas/FleetUnitKind", String.join("|",
+            List.of("name", "in", "required", "schema.$ref").stream()
+                .map(field -> contract.getString(path + "parameters[0]." + field)).toList()));
+        assertEquals(List.of("id|path|true|integer|int32", "documentId|path|true|integer|int64"),
+            List.of(1, 2).stream().map(index -> String.join("|",
+                List.of("name", "in", "required", "schema.type", "schema.format").stream()
+                    .map(field -> contract.getString(path + "parameters[" + index + "]." + field)).toList())).toList());
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(put + "'x-required-roles'"));
+        assertEquals("true|#/components/schemas/FleetDocumentCorrectRequest",
+            contract.getString(put + "requestBody.required") + "|"
+                + contract.getString(put + "requestBody.content.'application/json'.schema.$ref"));
+        assertEquals(Set.of("200", "400", "401", "403", "404", "409"), contract.getMap(put + "responses").keySet());
+        assertEquals("#/components/schemas/FleetUnitDocumentsResponse",
+            contract.getString(put + "responses.'200'.content.'application/json'.schema.$ref"));
+        assertThat(contract.getString(put + "responses.'200'.headers.'Cache-Control'.description"),
+            containsString("no-store"));
+        assertThat(contract.getString(put + "responses.'200'.headers.Vary.description"),
+            containsString("Authorization"));
+        assertEquals(List.of("BadRequest", "Unauthorized", "Forbidden", "NotFound", "Conflict"),
+            List.of("400", "401", "403", "404", "409").stream()
+                .map(status -> contract.getString(put + "responses.'" + status + "'.$ref")
+                    .replace("#/components/responses/", "")).toList());
+        String responses = "components.responses.";
+        String examples = ".content.'application/problem+json'.examples.";
+        assertEquals("FLT-008|FLT-009",
+            contract.getString(responses + "NotFound" + examples + "fleetDocumentNotFound.value.code") + "|"
+                + contract.getString(responses + "Conflict" + examples + "fleetDocumentNotCurrent.value.code"));
+        String request = "components.schemas.FleetDocumentCorrectRequest.";
+        assertEquals("object", contract.getString(request + "type"));
+        assertEquals(List.of("expiresOn"), contract.getList(request + "required"));
+        assertEquals(Set.of("expiresOn"), contract.getMap(request + "properties").keySet());
+        assertEquals("string|date", contract.getString(request + "properties.expiresOn.type") + "|"
+            + contract.getString(request + "properties.expiresOn.format"));
+    }
+
+    @Test
     void publishedContract_aDocumentOfAUnitIsRequiredOrOptional_andItsEmptyFieldsAdmitNull() {
         JsonPath contract = publishedContract();
         String schemas = "components.schemas.";
