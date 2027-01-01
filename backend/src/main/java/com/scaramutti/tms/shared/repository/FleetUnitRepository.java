@@ -95,7 +95,8 @@ public class FleetUnitRepository {
             + authorColumns("created_by") + ", " + authorColumns("updated_by") + ", "
             + authorColumns("deactivated_by")
             + " FROM " + table + " unit"
-            + authorJoins("created_by") + authorJoins("updated_by") + authorJoins("deactivated_by")
+            + authorJoins("unit", "created_by") + authorJoins("unit", "updated_by")
+            + authorJoins("unit", "deactivated_by")
             + " WHERE unit.id = :id";
 
         Query query = entityManager.createNativeQuery(sql, Tuple.class);
@@ -106,14 +107,14 @@ public class FleetUnitRepository {
         return rows.stream().findFirst().map(FleetUnitRepository::toFleetUnitDetailRow);
     }
 
-    private static String authorColumns(String column) {
+    static String authorColumns(String column) {
         return column + "_user.id AS " + column + "_id, " + column + "_user.username AS " + column + "_username, "
             + WorkerRepository.fullNameExpression(column + "_worker") + " AS " + column + "_full_name, "
             + column + "_role.description AS " + column + "_position";
     }
 
-    private static String authorJoins(String column) {
-        return " LEFT JOIN public.users " + column + "_user ON " + column + "_user.id = unit." + column
+    static String authorJoins(String rowAlias, String column) {
+        return " LEFT JOIN public.users " + column + "_user ON " + column + "_user.id = " + rowAlias + "." + column
             + " LEFT JOIN public.workers " + column + "_worker ON " + column + "_worker.id = " + column
             + "_user.worker_id"
             + " LEFT JOIN public.roles " + column + "_role ON " + column + "_role.id = " + column + "_worker.role_id";

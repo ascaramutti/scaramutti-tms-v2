@@ -365,6 +365,16 @@ public class WarehouseTestData {
         });
     }
 
+    /** Confirmado: lo lee un pedido por HTTP, que corre en otra transaccion. */
+    public long seedFleetDocument(String unitColumn, int unitId, String docType, LocalDate expiresOn,
+            int registeredBy) {
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) entityManager.createNativeQuery(
+                "INSERT INTO public.fleet_documents (" + unitColumn + ", doc_type, expires_on, registered_by) "
+                    + "VALUES (?1, ?2, ?3, ?4) RETURNING id")
+            .setParameter(1, unitId).setParameter(2, docType).setParameter(3, expiresOn)
+            .setParameter(4, registeredBy).getSingleResult()).longValue());
+    }
+
     private int trackFleetId(Set<Integer> seededIds, int id) {
         seededIds.add(id);
         return id;
@@ -450,22 +460,35 @@ public class WarehouseTestData {
         deleteFleetRows("public.escort_vehicles", "escort_vehicle_id", seededEscortVehicleIds);
     }
 
-    /** El rastro apunta a la unidad: se borra antes, o su clave foranea traba el borrado. */
-    private void deleteFleetRows(String table, String trailColumn, Set<Integer> seededIds) {
-        String testPlates = " WHERE plate ~ ?1 OR plate IN (?2)";
-        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn
-                + " IN (SELECT id FROM " + table + testPlates + ")")
-            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM " + table + testPlates)
-            .setParameter(1, TEST_PLATE_PATTERN).setParameter(2, SIX_LETTER_TEST_PLATES).executeUpdate();
+    private static final List<String> FLEET_UNIT_DEPENDENTS =
+        List.of("public.fleet_unit_audit_logs", "public.fleet_documents");
+
+    private void deleteFleetRows(String table, String unitColumn, Set<Integer> seededIds) {
+        deleteUnitsWithWhatHangsFromThem(table, unitColumn, " WHERE plate ~ ?1 OR plate IN (?2)",
+            TEST_PLATE_PATTERN, SIX_LETTER_TEST_PLATES);
         if (seededIds.isEmpty()) {
             return;
         }
-        entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + trailColumn + " IN (?1)")
-            .setParameter(1, List.copyOf(seededIds)).executeUpdate();
-        entityManager.createNativeQuery("DELETE FROM " + table + " WHERE id IN (?1)")
-            .setParameter(1, List.copyOf(seededIds)).executeUpdate();
+        deleteUnitsWithWhatHangsFromThem(table, unitColumn, " WHERE id IN (?1)", List.copyOf(seededIds));
         seededIds.clear();
+    }
+
+    /** El rastro y los documentos apuntan a la unidad: se borran antes, o su clave foranea traba el borrado. */
+    private void deleteUnitsWithWhatHangsFromThem(String table, String unitColumn, String whichUnits,
+            Object... parameters) {
+        for (String dependent : FLEET_UNIT_DEPENDENTS) {
+            deleteWith("DELETE FROM " + dependent + " WHERE " + unitColumn + " IN (SELECT id FROM " + table
+                + whichUnits + ")", parameters);
+        }
+        deleteWith("DELETE FROM " + table + whichUnits, parameters);
+    }
+
+    private void deleteWith(String deletion, Object... parameters) {
+        var query = entityManager.createNativeQuery(deletion);
+        for (int position = 0; position < parameters.length; position++) {
+            query.setParameter(position + 1, parameters[position]);
+        }
+        query.executeUpdate();
     }
 
     /** Borra los trabajadores de test ({@code document_number} prefijo {@code ZTEST}). */
@@ -644,6 +667,9 @@ public class WarehouseTestData {
             // Una fila del rastro de la flota firmada por una cuenta de prueba traba el borrado de abajo.
             entityManager.createNativeQuery(
                 "DELETE FROM public.fleet_unit_audit_logs WHERE changed_by IN " + TEST_ACCOUNTS).executeUpdate();
+            // Lo mismo un documento de la flota que una cuenta de prueba registro o corrigio.
+            entityManager.createNativeQuery("DELETE FROM public.fleet_documents WHERE registered_by IN "
+                + TEST_ACCOUNTS + " OR corrected_by IN " + TEST_ACCOUNTS).executeUpdate();
             entityManager.createNativeQuery(
                 "UPDATE public.users SET created_by = NULL WHERE created_by IN "
                     + TEST_ACCOUNTS).executeUpdate();

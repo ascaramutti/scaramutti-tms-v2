@@ -8,15 +8,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * La limpieza compartida suelta el rastro y las firmas de las cuentas de prueba antes de borrarlas,
- * y nada mas: una fila del rastro de una cuenta de prueba o firmada por una, o una cuenta que no se
- * borra y que una de prueba firmo, trabaria el borrado; lo que no toca a una cuenta de prueba queda.
+ * La limpieza compartida suelta el rastro, las firmas y los documentos de flota de las cuentas de prueba
+ * antes de borrarlas, y nada mas: una fila del rastro de una cuenta de prueba o firmada por una, o una
+ * cuenta que no se borra y que una de prueba firmo, trabaria el borrado; lo que no las toca queda.
  * Las cuentas que no se borran son dos propias del caso, fuera de los prefijos de la limpieza: las
  * borra esta clase antes y despues, asi una corrida cortada no deja una firma ajena en una sembrada.
  */
@@ -27,7 +28,7 @@ class AccountCleanupTest {
     private static final String[] KEEPER_DOCUMENTS = {"ZLIMPQ001", "ZLIMPQ002"};
     private static final String GENERATED = "zlimpiagenerada";
     private static final String FLEET_SIGNER = "zlimpiaflota";
-    private static final List<String> OWN_PLATES = List.of("ZF0291", "ZF0292", "ZF0293");
+    private static final List<String> OWN_PLATES = List.of("ZF0291", "ZF0292", "ZF0293", "ZF0294", "ZF0295", "ZF0296");
 
     @Inject WarehouseTestData fixtures;
     @Inject EntityManager entityManager;
@@ -99,6 +100,36 @@ class AccountCleanupTest {
         assertEquals(adminId + "|" + adminId + "|null", signaturesOf("public.escort_vehicles", escort));
         assertEquals("se fue|se fue|queda", fleetTrailStateOf(signedByTheTest) + "|"
             + fleetTrailStateOf(signedOutsideThePrefix) + "|" + fleetTrailStateOf(foreign));
+    }
+
+    /** Un documento que una corrida cortada dejo registrado o corregido por una cuenta de prueba no la traba. */
+    @Test
+    void theCleanup_removesTheFleetDocumentsSignedByTheTestAccounts_andNothingElse() {
+        int adminId = fixtures.adminId();
+        int workerId = fixtures.seedWorker("ZTESTLIM5", "Limpia", "Documentos", "sales", true);
+        int testAccount = fixtures.seedUserFor(workerId, "ztestuserlimpia5", "sales");
+        int outsideThePrefix = seedAccountOutsideThePrefix("ZTESTLIM6", FLEET_SIGNER);
+        int tractor = fixtures.seedTractor("ZF0294", null, null, null, null);
+        int trailer = fixtures.seedTrailer("ZF0295", "PLATAFORMA", null, null);
+        int escort = fixtures.seedEscortVehicle("ZF0296", null, null, null, null);
+        LocalDate expiresOn = LocalDate.of(2091, 1, 1);
+        long registeredByTheTest = fixtures.seedFleetDocument("tractor_id", tractor, "SOAT", expiresOn, testAccount);
+        long correctedByTheTest = fixtures.seedFleetDocument("trailer_id", trailer, "CIRCULATION_CARD", expiresOn,
+            adminId);
+        long registeredOutsideThePrefix = fixtures.seedFleetDocument("escort_vehicle_id", escort, "SOAT", expiresOn,
+            outsideThePrefix);
+        long foreign = fixtures.seedFleetDocument("tractor_id", tractor, "TECHNICAL_INSPECTION", expiresOn, adminId);
+        QuarkusTransaction.requiringNew().run(() -> {
+            correctDocument(correctedByTheTest, testAccount);
+            correctDocument(foreign, adminId);
+        });
+
+        assertDoesNotThrow(() -> fixtures.deleteTestWorkerDependents());
+
+        assertEquals(0, countOf("SELECT count(*) FROM public.users WHERE id = ?1", testAccount));
+        assertEquals("se fue|se fue|se fue|queda", fleetDocumentStateOf(registeredByTheTest) + "|"
+            + fleetDocumentStateOf(correctedByTheTest) + "|" + fleetDocumentStateOf(registeredOutsideThePrefix) + "|"
+            + fleetDocumentStateOf(foreign));
     }
 
     /** El alta pone el nombre generado: la cuenta de un trabajador de prueba se va igual. */
@@ -201,16 +232,18 @@ class AccountCleanupTest {
     }
 
     /**
-     * Solo las tres unidades del caso, por su placa: el barrido de la flota de prueba chocaria con el
+     * Solo las unidades de esta clase, por su placa: el barrido de la flota de prueba chocaria con el
      * viaje que una corrida cortada de otra clase dejo sobre una de sus unidades.
      */
     private void deleteOwnFleet() {
         for (String[] tableAndTrail : List.of(new String[] {"public.tractors", "tractor_id"},
                 new String[] {"public.trailers", "trailer_id"},
                 new String[] {"public.escort_vehicles", "escort_vehicle_id"})) {
-            entityManager.createNativeQuery("DELETE FROM public.fleet_unit_audit_logs WHERE " + tableAndTrail[1]
-                    + " IN (SELECT id FROM " + tableAndTrail[0] + " WHERE plate IN (?1))")
-                .setParameter(1, OWN_PLATES).executeUpdate();
+            for (String dependent : List.of("public.fleet_unit_audit_logs", "public.fleet_documents")) {
+                entityManager.createNativeQuery("DELETE FROM " + dependent + " WHERE " + tableAndTrail[1]
+                        + " IN (SELECT id FROM " + tableAndTrail[0] + " WHERE plate IN (?1))")
+                    .setParameter(1, OWN_PLATES).executeUpdate();
+            }
             entityManager.createNativeQuery("DELETE FROM " + tableAndTrail[0] + " WHERE plate IN (?1)")
                 .setParameter(1, OWN_PLATES).executeUpdate();
         }
@@ -243,6 +276,16 @@ class AccountCleanupTest {
                 "INSERT INTO public.fleet_unit_audit_logs (" + unitColumn + ", change_type, changed_by) "
                     + "VALUES (?1, 'CREATED', ?2) RETURNING id")
             .setParameter(1, unitId).setParameter(2, changedBy).getSingleResult()).longValue());
+    }
+
+    private void correctDocument(long document, int correctedBy) {
+        entityManager.createNativeQuery("UPDATE public.fleet_documents SET corrected_by = ?1, "
+                + "corrected_at = CURRENT_TIMESTAMP WHERE id = ?2")
+            .setParameter(1, correctedBy).setParameter(2, document).executeUpdate();
+    }
+
+    private String fleetDocumentStateOf(long row) {
+        return countOf("SELECT count(*) FROM public.fleet_documents WHERE id = ?1", row) == 1 ? "queda" : "se fue";
     }
 
     private String fleetTrailStateOf(long row) {

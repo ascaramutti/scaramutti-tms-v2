@@ -2291,6 +2291,55 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /fleet-units/{kind}/{id}/documents:
+    parameters:
+      - $ref: '#/components/parameters/FleetKind'
+      - $ref: '#/components/parameters/FleetUnitId'
+    get:
+      tags: [Fleet]
+      operationId: listFleetUnitDocuments
+      summary: Ver los documentos de una unidad, con su historial
+      description: |
+        Una entrada por cada tipo de documento que le corresponde a la unidad, en
+        orden fijo (SOAT, revisión técnica, tarjeta de circulación, permiso de
+        lunas). Los tipos que no le corresponden no aparecen.
+
+        | Documento | Tracto | Carreta | Escolta |
+        |---|---|---|---|
+        | `SOAT` | obligatorio | no aplica | obligatorio |
+        | `TECHNICAL_INSPECTION` | obligatorio | obligatorio | obligatorio |
+        | `CIRCULATION_CARD` | obligatorio | obligatorio | opcional |
+        | `TINTED_WINDOWS_PERMIT` | no aplica | no aplica | opcional |
+
+        Cada entrada trae su requisito, su estado, el documento vigente (el de
+        mayor `id` de ese tipo) y los anteriores, de mayor a menor `id`. El estado
+        se calcula en cada lectura con el día de hoy en `America/Lima`; no se
+        guarda.
+
+        Una unidad de baja conserva y muestra sus documentos.
+
+        Un `kind` fuera del enum o un `id` que no es un entero de 32 bits responden `404` sin
+        cuerpo; una unidad que no existe, `404 FLT-001`.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `404 FLT-001` → `200`.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      responses:
+        '200':
+          description: Los documentos de la unidad
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDocumentsResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /drivers:
     get:
       tags: [SharedCatalogs]
@@ -6002,6 +6051,80 @@ components:
           maxLength: 200
           description: 'Al menos 3 caracteres después de recortar; si falta o es más corto, `400 FLT-004`. Más de 200, o con el carácter nulo, `400 COM-001`.'
           example: 'Vendida'
+
+    FleetDocumentType:
+      type: string
+      enum: [SOAT, TECHNICAL_INSPECTION, CIRCULATION_CARD, TINTED_WINDOWS_PERMIT]
+      description: |
+        Los cuatro documentos que vencen: SOAT, certificado de revisión técnica,
+        tarjeta de circulación y permiso de lunas.
+
+    FleetDocumentRequirement:
+      type: string
+      enum: [REQUIRED, OPTIONAL]
+      description: Si el documento es obligatorio u opcional para ese tipo de unidad.
+
+    FleetDocumentStatus:
+      type: string
+      enum: [VALID, EXPIRING, EXPIRED, UNREGISTERED, OPTIONAL_UNREGISTERED, NOT_APPLICABLE]
+      description: |
+        Estado documentario, calculado en cada lectura con el día de hoy en
+        `America/Lima`:
+        - `VALID`: al día, vence en más de 30 días.
+        - `EXPIRING`: por vencer, en 30 días o menos; incluye el día del vencimiento.
+        - `EXPIRED`: vencido.
+        - `UNREGISTERED`: obligatorio y sin ninguno registrado.
+        - `OPTIONAL_UNREGISTERED`: opcional y sin ninguno registrado.
+        - `NOT_APPLICABLE`: ese tipo de unidad no lo lleva.
+
+    FleetDocumentResponse:
+      type: object
+      description: Un documento registrado, vigente o del historial.
+      required: [id, expiresOn, registeredBy, registeredAt]
+      properties:
+        id:           { type: integer, format: int64 }
+        expiresOn:    { type: string, format: date, description: 'Fecha de vencimiento, sin hora ni zona' }
+        registeredBy: { $ref: '#/components/schemas/UserRef' }
+        registeredAt: { type: string, format: date-time }
+        correctedBy:
+          description: 'Quién corrigió la fecha por última vez; null si nunca se corrigió'
+          anyOf:
+            - $ref: '#/components/schemas/UserRef'
+            - type: 'null'
+        correctedAt:  { type: [string, 'null'], format: date-time }
+
+    FleetUnitDocumentTypeStatus:
+      type: object
+      description: Un tipo de documento de una unidad, con su vigente y su historial.
+      required: [type, requirement, status, history]
+      properties:
+        type:        { $ref: '#/components/schemas/FleetDocumentType' }
+        requirement: { $ref: '#/components/schemas/FleetDocumentRequirement' }
+        status:      { $ref: '#/components/schemas/FleetDocumentStatus' }
+        daysUntilExpiry:
+          type: [integer, 'null']
+          description: 'Vencimiento del vigente menos hoy, en días: 0 vence hoy, negativo vencido. null sin vigente.'
+        current:
+          description: 'El vigente: el de mayor `id` de este tipo. null si no hay ninguno.'
+          anyOf:
+            - $ref: '#/components/schemas/FleetDocumentResponse'
+            - type: 'null'
+        history:
+          type: array
+          description: Los anteriores, de mayor a menor `id`. Vacía si no hay, nunca null.
+          items: { $ref: '#/components/schemas/FleetDocumentResponse' }
+
+    FleetUnitDocumentsResponse:
+      type: object
+      required: [unit, isActive, asOf, documents]
+      properties:
+        unit:     { $ref: '#/components/schemas/FleetUnitRef' }
+        isActive: { type: boolean, description: '`false` en una unidad de baja' }
+        asOf:     { type: string, format: date, description: 'El día de `America/Lima` con el que se calculó el estado' }
+        documents:
+          type: array
+          description: Solo los tipos que le corresponden a la unidad, en orden fijo.
+          items: { $ref: '#/components/schemas/FleetUnitDocumentTypeStatus' }
 
     FleetResourceStatus:
       type: string

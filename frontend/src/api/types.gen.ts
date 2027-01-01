@@ -1203,6 +1203,86 @@ export type FleetUnitDeactivateRequest = {
 };
 
 /**
+ * Los cuatro documentos que vencen: SOAT, certificado de revisión técnica,
+ * tarjeta de circulación y permiso de lunas.
+ *
+ */
+export type FleetDocumentType = 'SOAT' | 'TECHNICAL_INSPECTION' | 'CIRCULATION_CARD' | 'TINTED_WINDOWS_PERMIT';
+
+/**
+ * Si el documento es obligatorio u opcional para ese tipo de unidad.
+ */
+export type FleetDocumentRequirement = 'REQUIRED' | 'OPTIONAL';
+
+/**
+ * Estado documentario, calculado en cada lectura con el día de hoy en
+ * `America/Lima`:
+ * - `VALID`: al día, vence en más de 30 días.
+ * - `EXPIRING`: por vencer, en 30 días o menos; incluye el día del vencimiento.
+ * - `EXPIRED`: vencido.
+ * - `UNREGISTERED`: obligatorio y sin ninguno registrado.
+ * - `OPTIONAL_UNREGISTERED`: opcional y sin ninguno registrado.
+ * - `NOT_APPLICABLE`: ese tipo de unidad no lo lleva.
+ *
+ */
+export type FleetDocumentStatus = 'VALID' | 'EXPIRING' | 'EXPIRED' | 'UNREGISTERED' | 'OPTIONAL_UNREGISTERED' | 'NOT_APPLICABLE';
+
+/**
+ * Un documento registrado, vigente o del historial.
+ */
+export type FleetDocumentResponse = {
+    id: number;
+    /**
+     * Fecha de vencimiento, sin hora ni zona
+     */
+    expiresOn: string;
+    registeredBy: UserRef;
+    registeredAt: string;
+    /**
+     * Quién corrigió la fecha por última vez; null si nunca se corrigió
+     */
+    correctedBy?: UserRef | null;
+    correctedAt?: string | null;
+};
+
+/**
+ * Un tipo de documento de una unidad, con su vigente y su historial.
+ */
+export type FleetUnitDocumentTypeStatus = {
+    type: FleetDocumentType;
+    requirement: FleetDocumentRequirement;
+    status: FleetDocumentStatus;
+    /**
+     * Vencimiento del vigente menos hoy, en días: 0 vence hoy, negativo vencido. null sin vigente.
+     */
+    daysUntilExpiry?: number | null;
+    /**
+     * El vigente: el de mayor `id` de este tipo. null si no hay ninguno.
+     */
+    current?: FleetDocumentResponse | null;
+    /**
+     * Los anteriores, de mayor a menor `id`. Vacía si no hay, nunca null.
+     */
+    history: Array<FleetDocumentResponse>;
+};
+
+export type FleetUnitDocumentsResponse = {
+    unit: FleetUnitRef;
+    /**
+     * `false` en una unidad de baja
+     */
+    isActive: boolean;
+    /**
+     * El día de `America/Lima` con el que se calculó el estado
+     */
+    asOf: string;
+    /**
+     * Solo los tipos que le corresponden a la unidad, en orden fijo.
+     */
+    documents: Array<FleetUnitDocumentTypeStatus>;
+};
+
+/**
  * Disponibilidad del recurso (unidad de flota o conductor), en mayusculas
  * como el resto de los enums de la API. Donde el recurso puede no tenerla
  * (las escoltas), la propiedad se declara admitiendo null.
@@ -4530,6 +4610,48 @@ export type ReactivateFleetUnitResponses = {
 };
 
 export type ReactivateFleetUnitResponse = ReactivateFleetUnitResponses[keyof ReactivateFleetUnitResponses];
+
+export type ListFleetUnitDocumentsData = {
+    body?: never;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/documents';
+};
+
+export type ListFleetUnitDocumentsErrors = {
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+};
+
+export type ListFleetUnitDocumentsError = ListFleetUnitDocumentsErrors[keyof ListFleetUnitDocumentsErrors];
+
+export type ListFleetUnitDocumentsResponses = {
+    /**
+     * Los documentos de la unidad
+     */
+    200: FleetUnitDocumentsResponse;
+};
+
+export type ListFleetUnitDocumentsResponse = ListFleetUnitDocumentsResponses[keyof ListFleetUnitDocumentsResponses];
 
 export type ListDriversData = {
     body?: never;
