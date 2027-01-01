@@ -351,7 +351,7 @@ class FleetUnitServiceTest {
                 || method.isAnnotationPresent(PATCH.class) || method.isAnnotationPresent(DELETE.class))
             .toList();
 
-        assertEquals(5, writes.size(), "una escritura nueva entra en esta cuenta");
+        assertEquals(6, writes.size(), "una escritura nueva entra en esta cuenta");
         for (Method write : writes) {
             assertEquals(FleetUnitService.WRITE_ROLES, Set.of(write.getAnnotation(RolesAllowed.class).value()),
                 write.getName());

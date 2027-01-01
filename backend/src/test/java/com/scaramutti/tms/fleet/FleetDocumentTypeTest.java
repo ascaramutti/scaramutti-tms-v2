@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -33,5 +34,11 @@ class FleetDocumentTypeTest {
 
         assertEquals(allowed, Arrays.stream(FleetDocumentType.values()).map(Enum::name)
             .collect(Collectors.toCollection(TreeSet::new)));
+    }
+
+    @Test
+    void eachType_hasItsNameInSpanish() {
+        assertEquals(List.of("SOAT", "Certificado de revisión técnica", "Tarjeta de circulación", "Permiso de lunas"),
+            Arrays.stream(FleetDocumentType.values()).map(FleetDocumentType::label).toList());
     }
 }

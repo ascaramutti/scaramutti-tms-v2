@@ -5,6 +5,7 @@ import com.scaramutti.tms.fleet.FleetError;
 import com.scaramutti.tms.fleet.dto.FleetUnitDetailResponse;
 import com.scaramutti.tms.fleet.dto.FleetUnitResponse;
 import com.scaramutti.tms.fleet.mapper.FleetUnitServiceMapper;
+import com.scaramutti.tms.fleet.model.FleetDocumentType;
 import com.scaramutti.tms.fleet.model.FleetUnitAuditChangeType;
 import com.scaramutti.tms.fleet.model.FleetUnitAuditField;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
@@ -34,6 +35,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -425,8 +427,20 @@ public class FleetUnitService {
             actorId);
     }
 
+    static FleetUnitAuditLog documentCorrected(FleetUnitKind kind, Integer unitId, FleetDocumentType type,
+            LocalDate oldExpiry, LocalDate newExpiry, Integer actorId) {
+        return trailRow(kind, unitId, FleetUnitAuditChangeType.DOCUMENT_CORRECTED, type.name(), type.label(),
+            oldExpiry.toString(), newExpiry.toString(), null, actorId);
+    }
+
     private static FleetUnitAuditLog trailRow(FleetUnitKind kind, Integer unitId, FleetUnitAuditChangeType changeType,
             FleetUnitAuditField field, String oldValue, String newValue, String reason, Integer actorId) {
+        return trailRow(kind, unitId, changeType, field.fieldName(), field.label(), oldValue, newValue, reason,
+            actorId);
+    }
+
+    private static FleetUnitAuditLog trailRow(FleetUnitKind kind, Integer unitId, FleetUnitAuditChangeType changeType,
+            String fieldName, String fieldLabel, String oldValue, String newValue, String reason, Integer actorId) {
         FleetUnitAuditLog log = new FleetUnitAuditLog();
         switch (kind) {
             case TRACTOR -> log.tractorId = unitId;
@@ -435,8 +449,8 @@ public class FleetUnitService {
             default -> throw new IllegalArgumentException("Tipo de unidad sin columna en el rastro: " + kind);
         }
         log.changeType = changeType.name();
-        log.fieldName = field.fieldName();
-        log.fieldLabel = field.label();
+        log.fieldName = fieldName;
+        log.fieldLabel = fieldLabel;
         log.oldValue = oldValue;
         log.newValue = newValue;
         log.reason = reason;

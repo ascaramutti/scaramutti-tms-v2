@@ -1,10 +1,12 @@
 package com.scaramutti.tms.fleet.mapper;
 
+import com.scaramutti.tms.fleet.dto.FleetDocumentCorrectRequest;
 import com.scaramutti.tms.fleet.dto.FleetDocumentRegisterRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitCreateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitDeactivateRequest;
 import com.scaramutti.tms.fleet.dto.FleetUnitUpdateRequest;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.cmd.CorrectFleetDocumentCommand;
 import com.scaramutti.tms.fleet.service.cmd.CreateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.DeactivateFleetUnitCommand;
 import com.scaramutti.tms.fleet.service.cmd.ListFleetUnitsQuery;
@@ -61,6 +63,9 @@ public interface FleetUnitResourceMapper {
 
     RegisterFleetDocumentCommand toRegisterFleetDocumentCommand(FleetUnitKind kind, Integer id,
         FleetDocumentRegisterRequest fleetDocumentRegisterRequest);
+
+    CorrectFleetDocumentCommand toCorrectFleetDocumentCommand(FleetUnitKind kind, Integer id, Long documentId,
+        FleetDocumentCorrectRequest fleetDocumentCorrectRequest);
 
     /** Tambien los espacios, saltos e invisibles de Unicode: {@code trim} no los quita y la base no los rechaza. */
     @Named("trimSpacesToNull")

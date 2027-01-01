@@ -18,6 +18,10 @@ public enum FleetError implements ApiError {
         "Ese documento no corresponde a este tipo de unidad"),
     UNIT_BUSY              ("FLT-007", 409, "Conflict",
         "La unidad está siendo modificada por otra operación"),
+    DOCUMENT_NOT_FOUND     ("FLT-008", 404, "Not Found",
+        "Documento no encontrado"),
+    DOCUMENT_NOT_CURRENT   ("FLT-009", 409, "Conflict",
+        "Solo se puede corregir el documento vigente"),
     DOCUMENTS_OF_INACTIVE_UNIT ("FLT-010", 409, "Conflict",
         "La unidad está de baja: no se pueden registrar ni corregir sus documentos");
 

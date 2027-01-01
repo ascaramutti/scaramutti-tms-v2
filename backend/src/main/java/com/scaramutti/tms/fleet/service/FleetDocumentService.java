@@ -9,14 +9,17 @@ import com.scaramutti.tms.fleet.model.FleetDocumentRequirement;
 import com.scaramutti.tms.fleet.model.FleetDocumentStatus;
 import com.scaramutti.tms.fleet.model.FleetDocumentType;
 import com.scaramutti.tms.fleet.model.FleetUnitKind;
+import com.scaramutti.tms.fleet.service.cmd.CorrectFleetDocumentCommand;
 import com.scaramutti.tms.fleet.service.cmd.RegisterFleetDocumentCommand;
 import com.scaramutti.tms.shared.entity.EscortVehicle;
 import com.scaramutti.tms.shared.entity.FleetDocument;
+import com.scaramutti.tms.shared.entity.FleetUnitAuditLog;
 import com.scaramutti.tms.shared.entity.Tractor;
 import com.scaramutti.tms.shared.entity.Trailer;
 import com.scaramutti.tms.shared.exception.CommonError;
 import com.scaramutti.tms.shared.repository.FleetDocumentRepository;
 import com.scaramutti.tms.shared.repository.FleetDocumentRepository.FleetDocumentRow;
+import com.scaramutti.tms.shared.repository.FleetUnitAuditLogRepository;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository;
 import com.scaramutti.tms.shared.repository.FleetUnitRepository.FleetUnitDetailRow;
 import com.scaramutti.tms.shared.util.DateUtils;
@@ -37,6 +40,7 @@ public class FleetDocumentService {
 
     @Inject FleetUnitRepository fleetUnitRepository;
     @Inject FleetDocumentRepository fleetDocumentRepository;
+    @Inject FleetUnitAuditLogRepository fleetUnitAuditLogRepository;
     @Inject FleetUnitService fleetUnitService;
     @Inject FleetUnitWriteLock fleetUnitWriteLock;
     @Inject FleetUnitServiceMapper fleetUnitServiceMapper;
@@ -89,6 +93,46 @@ public class FleetDocumentService {
 
         FleetDocument document = fleetUnitServiceMapper.toFleetDocumentEntity(command, currentUser.requireId());
         fleetUnitWriteLock.writeTranslatingConflicts(() -> fleetDocumentRepository.persist(document));
+        return listFleetUnitDocuments(kind, id);
+    }
+
+    /**
+     * Si es el vigente se mira con la fila de la unidad ya tomada, la misma que toma el registro: mirado antes de
+     * esperar, una renovacion que entra en el medio dejaria corregido un documento del historial.
+     */
+    @Transactional
+    public FleetUnitDocumentsResponse correctFleetUnitDocument(CorrectFleetDocumentCommand command) {
+        FleetUnitKind kind = command.kind();
+        Integer id = command.id();
+        LocalDate expiresOn = command.expiresOn();
+        requireExpiryInRange(expiresOn);
+        if (!fleetUnitService.exists(kind, id)) {
+            throw FleetError.NOT_FOUND.toException();
+        }
+        if (!fleetDocumentRepository.existsInUnit(kind, id, command.documentId())) {
+            throw FleetError.DOCUMENT_NOT_FOUND.toException();
+        }
+        fleetUnitService.rejectDisabledWriter();
+        takeTheRowOfAnActiveUnit(kind, id);
+
+        FleetDocument document = fleetDocumentRepository.findByIdOptional(command.documentId())
+            .orElseThrow(FleetError.DOCUMENT_NOT_FOUND::toException);
+        if (fleetDocumentRepository.hasNewerOfItsType(kind, id, document)) {
+            throw FleetError.DOCUMENT_NOT_CURRENT.toException();
+        }
+        if (expiresOn.equals(document.expiresOn)) {
+            return listFleetUnitDocuments(kind, id);
+        }
+
+        Integer actorId = currentUser.requireId();
+        FleetUnitAuditLog trail = FleetUnitService.documentCorrected(kind, id,
+            FleetDocumentType.valueOf(document.docType), document.expiresOn, expiresOn, actorId);
+        fleetUnitWriteLock.writeTranslatingConflicts(() -> {
+            document.expiresOn = expiresOn;
+            document.correctedBy = actorId;
+            document.correctedAt = DateUtils.nowUtcMicros();
+            fleetUnitAuditLogRepository.persist(trail);
+        });
         return listFleetUnitDocuments(kind, id);
     }
 
