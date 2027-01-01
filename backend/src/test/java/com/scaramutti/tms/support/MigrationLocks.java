@@ -17,8 +17,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Para los tests de las migraciones que empiezan tomando sus tablas en exclusivo con
- * {@code NOWAIT} y reintentos: leen ese bloque del archivo y miran si la migracion reintenta.
+ * Para los tests de las migraciones que empiezan tomando sus tablas con {@code NOWAIT} y
+ * reintentos: leen ese bloque del archivo y miran si la migracion reintenta.
  */
 public final class MigrationLocks {
 
@@ -43,7 +43,7 @@ public final class MigrationLocks {
         return code.substring(0, code.indexOf("END $$;") + "END $$;".length());
     }
 
-    /** Las tablas que nombra el {@code LOCK TABLE} del bloque, en su orden. */
+    /** Las tablas que nombra el primer {@code LOCK TABLE} del bloque, que tiene que ser el exclusivo. */
     public static List<String> tablesLockedBy(String lockBlock) {
         int start = lockBlock.indexOf("LOCK TABLE ");
         int end = lockBlock.indexOf(" IN ACCESS EXCLUSIVE MODE", start);

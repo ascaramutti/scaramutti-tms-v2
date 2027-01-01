@@ -9,5 +9,6 @@ public enum FleetUnitAuditChangeType {
     FIELD_EDIT,
     PLATE_CHANGED,
     DEACTIVATED,
-    REACTIVATED
+    REACTIVATED,
+    DOCUMENT_CORRECTED
 }

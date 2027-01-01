@@ -678,7 +678,7 @@ class FleetUnitsMaintenanceMigrationTest {
 
     /**
      * Deshace el archivo, salvo las filas del catalogo de disponibilidad, que pueden estar en uso.
-     * Antes deshace la migracion que vino despues: el archivo se mide sobre el esquema en que corre.
+     * Antes deshace la familia de las carretas, que cambio columnas que estos casos escriben.
      */
     private void undoTheMigration(Connection connection) throws SQLException {
         undoTrailerFamily(connection);
