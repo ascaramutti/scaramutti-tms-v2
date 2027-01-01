@@ -197,6 +197,27 @@ class FleetUnitWriteLockTest {
     }
 
     @Test
+    void writeTranslatingConflicts_aDocumentThatTheTableRejectsForTheUnit_isFlt006() {
+        FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
+
+        assertEquals("FLT-006", assertThrows(ApiException.class, () -> lock.writeTranslatingConflicts(() -> {
+            throw violationOf("chk_fleet_documents_applies");
+        })).code());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"chk_fleet_documents_one_unit", "chk_fleet_documents_expires_on",
+        "fleet_documents_registered_by_fkey"})
+    void writeTranslatingConflicts_anyOtherViolationOfADocument_propagatesAsIs(String constraint) {
+        ConstraintViolationException violation = violationOf(constraint);
+
+        assertSame(violation, assertThrows(ConstraintViolationException.class,
+            () -> lockWith(300, Duration.ofSeconds(5)).writeTranslatingConflicts(() -> {
+                throw violation;
+            })));
+    }
+
+    @Test
     void writeTranslatingConflicts_anyOtherViolation_propagatesAsIs() {
         FleetUnitWriteLock lock = lockWith(300, Duration.ofSeconds(5));
         ConstraintViolationException violation = violationOf("chk_trailers_detail");

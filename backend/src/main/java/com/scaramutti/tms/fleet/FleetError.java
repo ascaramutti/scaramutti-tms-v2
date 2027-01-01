@@ -14,8 +14,12 @@ public enum FleetError implements ApiError {
         "Dar de baja exige un motivo de al menos 3 caracteres"),
     TRAILER_FAMILY_UNKNOWN ("FLT-005", 400, "Bad Request",
         "El tipo de carreta no está en la lista"),
+    DOCUMENT_NOT_APPLICABLE ("FLT-006", 400, "Bad Request",
+        "Ese documento no corresponde a este tipo de unidad"),
     UNIT_BUSY              ("FLT-007", 409, "Conflict",
-        "La unidad está siendo modificada por otra operación");
+        "La unidad está siendo modificada por otra operación"),
+    DOCUMENTS_OF_INACTIVE_UNIT ("FLT-010", 409, "Conflict",
+        "La unidad está de baja: no se pueden registrar ni corregir sus documentos");
 
     private final String code;
     private final int status;

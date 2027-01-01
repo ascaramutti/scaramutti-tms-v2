@@ -234,13 +234,13 @@ public class FleetUnitService {
     }
 
     /** Antes de escribir y sin cargar nada: el token puede traer un cargo viejo o una cuenta apagada. */
-    private void rejectDisabledWriter() {
+    void rejectDisabledWriter() {
         if (!userRepository.isEnabledToWrite(currentUser.requireId(), WRITE_ROLES)) {
             throw CommonError.FORBIDDEN.toException();
         }
     }
 
-    private boolean exists(FleetUnitKind kind, Integer id) {
+    boolean exists(FleetUnitKind kind, Integer id) {
         return switch (kind) {
             case TRACTOR -> tractorRepository.count("id", id) > 0;
             case TRAILER -> trailerRepository.count("id", id) > 0;

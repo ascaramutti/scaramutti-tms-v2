@@ -2769,7 +2769,8 @@ paths:
       description: |
         Marca la unidad de baja, con su motivo, quién y cuándo. Una unidad de
         baja no se ofrece en los combos ni se acepta en viajes ni en retiros
-        nuevos; los que ya la tenían la siguen mostrando.
+        nuevos; los que ya la tenían la siguen mostrando. Sus documentos se
+        siguen viendo, pero no se escriben.
 
         El motivo es obligatorio: al menos 3 caracteres después de recortar; si
         falta o es más corto, `400 FLT-004`. Sin cuerpo, `400 COM-001`.
@@ -2931,6 +2932,64 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Fleet]
+      operationId: registerFleetUnitDocument
+      summary: Registrar o renovar un documento de una unidad
+      description: |
+        Carga el vencimiento de un documento. Si la unidad ya tenía uno vigente de
+        ese tipo, esto lo **renueva**: el nuevo queda vigente y el anterior pasa al
+        historial, en la misma operación. Nunca quedan dos vigentes del mismo tipo.
+
+        Solo tipo y fecha de vencimiento. Se acepta cualquier fecha entre el
+        2000-01-01 y el 2100-12-31, también pasada (queda como vencido) y también
+        anterior a la del vigente; fuera de esa ventana, `400 COM-001`.
+
+        Un tipo que no le corresponde a la unidad (SOAT en una carreta, permiso de
+        lunas en un tracto) es `400 FLT-006`.
+
+        Sobre una unidad de baja no se registra ni se renueva: `409 FLT-010`, sin
+        escribir nada. Sus documentos se siguen viendo.
+
+        Guarda quién lo registró (quien tiene la sesión) y cuándo. No deja fila en
+        el rastro de la unidad: el propio documento es el registro.
+
+        Toma la fila de la unidad con tope de espera. Si no lo consigue dentro
+        del tope (otra operación retiene la unidad, o la cuenta de quien
+        firma), `409 FLT-007`: es transitorio y no entra en la cadena de abajo.
+        Un viaje o un retiro de almacén que se está guardando con la unidad no
+        la retiene.
+
+        Orden: `401` → `403 COM-003` → `404` sin cuerpo → `400 COM-001` → `400
+        FLT-006` → `404 FLT-001` → `403 COM-003` (quien escribe, releído de la
+        base) → `409 FLT-010` → `201`. Un cuerpo que no se puede leer (una fecha
+        que no existe, un `type` fuera del enum) sale como `400` sin cuerpo
+        `Problem`, antes que el `404` de una ruta mal formada.
+      x-required-roles: [admin, general_manager, operations_manager, finance_manager]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FleetDocumentRegisterRequest' }
+            example: { type: SOAT, expiresOn: '2027-11-30' }
+      responses:
+        '201':
+          description: Los documentos de la unidad, ya con el nuevo vigente
+          headers:
+            Cache-Control:
+              description: 'Siempre `no-store`'
+              schema: { type: string }
+            Vary:
+              description: 'Siempre `Authorization`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FleetUnitDocumentsResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /drivers:
     get:
@@ -4401,6 +4460,16 @@ components:
                 instance: '/api/v1/fleet-units'
                 code: 'FLT-005'
                 traceId: '5e6f7a8b-9c0d-4e1f-2a3b-4c5d6e7f8a9b'
+            fleetDocumentNotApplicable:
+              summary: El documento no le corresponde a ese tipo de unidad
+              value:
+                type: 'urn:tms:error:flt-006'
+                title: 'Bad Request'
+                status: 400
+                detail: 'Ese documento no corresponde a este tipo de unidad'
+                instance: '/api/v1/fleet-units/TRAILER/12/documents'
+                code: 'FLT-006'
+                traceId: '6f7a8b9c-0d1e-4f2a-3b4c-5d6e7f8a9b0c'
 
     Forbidden:
       description: Autenticado pero sin permisos para esta operación
@@ -4665,6 +4734,16 @@ components:
                 instance: '/api/v1/fleet-units'
                 code: 'FLT-007'
                 traceId: '7a8b9c0d-1e2f-4a3b-4c5d-6e7f8a9b0c1d'
+            fleetUnitInactiveForDocuments:
+              summary: La unidad está de baja, sus documentos no se escriben
+              value:
+                type: 'urn:tms:error:flt-010'
+                title: 'Conflict'
+                status: 409
+                detail: 'La unidad está de baja: no se pueden registrar ni corregir sus documentos'
+                instance: '/api/v1/fleet-units/TRACTOR/5/documents'
+                code: 'FLT-010'
+                traceId: '0d1e2f3a-4b5c-4d6e-7f8a-9b0c1d2e3f4a'
 
     NotFound:
       description: Recurso no encontrado
@@ -6124,6 +6203,13 @@ components:
           type: array
           description: Solo los tipos que le corresponden a la unidad, en orden fijo.
           items: { $ref: '#/components/schemas/FleetUnitDocumentTypeStatus' }
+
+    FleetDocumentRegisterRequest:
+      type: object
+      required: [type, expiresOn]
+      properties:
+        type:      { $ref: '#/components/schemas/FleetDocumentType' }
+        expiresOn: { type: string, format: date, description: 'Entre 2000-01-01 y 2100-12-31. Puede ser pasada.' }
 
     FleetResourceStatus:
       type: string

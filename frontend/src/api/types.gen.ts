@@ -1282,6 +1282,14 @@ export type FleetUnitDocumentsResponse = {
     documents: Array<FleetUnitDocumentTypeStatus>;
 };
 
+export type FleetDocumentRegisterRequest = {
+    type: FleetDocumentType;
+    /**
+     * Entre 2000-01-01 y 2100-12-31. Puede ser pasada.
+     */
+    expiresOn: string;
+};
+
 /**
  * Disponibilidad del recurso (unidad de flota o conductor), en mayusculas
  * como el resto de los enums de la API. Donde el recurso puede no tenerla
@@ -4652,6 +4660,56 @@ export type ListFleetUnitDocumentsResponses = {
 };
 
 export type ListFleetUnitDocumentsResponse = ListFleetUnitDocumentsResponses[keyof ListFleetUnitDocumentsResponses];
+
+export type RegisterFleetUnitDocumentData = {
+    body: FleetDocumentRegisterRequest;
+    path: {
+        /**
+         * Tipo de la unidad, el literal del enum. Fuera del enum, `404` sin cuerpo.
+         */
+        kind: FleetUnitKind;
+        /**
+         * El id de la unidad en la tabla de su tipo. Si no es un entero de 32 bits, `404` sin cuerpo.
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/fleet-units/{kind}/{id}/documents';
+};
+
+export type RegisterFleetUnitDocumentErrors = {
+    /**
+     * Solicitud inválida (validación, formato, valores fuera de rango)
+     */
+    400: Problem;
+    /**
+     * Token de acceso expirado o inválido. Sin token Bearer responde 401 sin cuerpo, con `WWW-Authenticate: Bearer`.
+     */
+    401: Problem;
+    /**
+     * Autenticado pero sin permisos para esta operación
+     */
+    403: Problem;
+    /**
+     * Recurso no encontrado
+     */
+    404: Problem;
+    /**
+     * Conflicto (recurso ya existe, restricción de unicidad violada)
+     */
+    409: Problem;
+};
+
+export type RegisterFleetUnitDocumentError = RegisterFleetUnitDocumentErrors[keyof RegisterFleetUnitDocumentErrors];
+
+export type RegisterFleetUnitDocumentResponses = {
+    /**
+     * Los documentos de la unidad, ya con el nuevo vigente
+     */
+    201: FleetUnitDocumentsResponse;
+};
+
+export type RegisterFleetUnitDocumentResponse = RegisterFleetUnitDocumentResponses[keyof RegisterFleetUnitDocumentResponses];
 
 export type ListDriversData = {
     body?: never;

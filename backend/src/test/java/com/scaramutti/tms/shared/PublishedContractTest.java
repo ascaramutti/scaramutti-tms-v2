@@ -475,6 +475,43 @@ class PublishedContractTest {
     }
 
     @Test
+    void publishedContract_declaresWhoRegistersADocumentOfAFleetUnit() {
+        JsonPath contract = publishedContract();
+        String post = "paths.'/fleet-units/{kind}/{id}/documents'.post.";
+        assertEquals("registerFleetUnitDocument", contract.getString(post + "operationId"));
+        assertEquals(List.of("admin", "general_manager", "operations_manager", "finance_manager"),
+            contract.getList(post + "'x-required-roles'"));
+        assertEquals("true|#/components/schemas/FleetDocumentRegisterRequest",
+            contract.getString(post + "requestBody.required") + "|"
+                + contract.getString(post + "requestBody.content.'application/json'.schema.$ref"));
+        assertEquals(Set.of("201", "400", "401", "403", "404", "409"), contract.getMap(post + "responses").keySet());
+        assertEquals("#/components/schemas/FleetUnitDocumentsResponse",
+            contract.getString(post + "responses.'201'.content.'application/json'.schema.$ref"));
+        assertThat(contract.getString(post + "responses.'201'.headers.'Cache-Control'.description"),
+            containsString("no-store"));
+        assertThat(contract.getString(post + "responses.'201'.headers.Vary.description"),
+            containsString("Authorization"));
+        assertEquals(List.of("BadRequest", "Unauthorized", "Forbidden", "NotFound", "Conflict"),
+            List.of("400", "401", "403", "404", "409").stream()
+                .map(status -> contract.getString(post + "responses.'" + status + "'.$ref")
+                    .replace("#/components/responses/", "")).toList());
+        assertEquals("FLT-006", contract.getString("components.responses.BadRequest.content."
+            + "'application/problem+json'.examples.fleetDocumentNotApplicable.value.code"));
+        assertEquals("409|FLT-010", contract.getString("components.responses.Conflict.content."
+            + "'application/problem+json'.examples.fleetUnitInactiveForDocuments.value.status") + "|"
+            + contract.getString("components.responses.Conflict.content."
+            + "'application/problem+json'.examples.fleetUnitInactiveForDocuments.value.code"));
+        String request = "components.schemas.FleetDocumentRegisterRequest.";
+        assertEquals("object", contract.getString(request + "type"));
+        assertEquals(List.of("type", "expiresOn"), contract.getList(request + "required"));
+        assertEquals(Set.of("type", "expiresOn"), contract.getMap(request + "properties").keySet());
+        assertEquals("#/components/schemas/FleetDocumentType|string|date",
+            contract.getString(request + "properties.type.$ref") + "|"
+                + contract.getString(request + "properties.expiresOn.type") + "|"
+                + contract.getString(request + "properties.expiresOn.format"));
+    }
+
+    @Test
     void publishedContract_aDocumentOfAUnitIsRequiredOrOptional_andItsEmptyFieldsAdmitNull() {
         JsonPath contract = publishedContract();
         String schemas = "components.schemas.";
@@ -489,6 +526,9 @@ class PublishedContractTest {
             contract.getList(schemas + "FleetUnitDocumentTypeStatus.required"));
         assertEquals(List.of("id", "expiresOn", "registeredBy", "registeredAt"),
             contract.getList(schemas + "FleetDocumentResponse.required"));
+        assertEquals(List.of("object", "object", "object"),
+            List.of("FleetUnitDocumentsResponse", "FleetUnitDocumentTypeStatus", "FleetDocumentResponse").stream()
+                .map(schema -> contract.get(schemas + schema + ".type")).toList());
         String entry = schemas + "FleetUnitDocumentTypeStatus.properties.";
         String document = schemas + "FleetDocumentResponse.properties.";
         assertEquals(List.of(Map.of("$ref", "#/components/schemas/FleetDocumentResponse"), Map.of("type", "null")),
@@ -496,6 +536,7 @@ class PublishedContractTest {
         assertEquals(List.of(Map.of("$ref", "#/components/schemas/UserRef"), Map.of("type", "null")),
             contract.getList(document + "correctedBy.anyOf"));
         assertEquals(List.of("integer", "null"), contract.getList(entry + "daysUntilExpiry.type"));
+        assertThat(contract.get(entry + "daysUntilExpiry.format"), nullValue());
         assertEquals(List.of("string", "null"), contract.getList(document + "correctedAt.type"));
         assertEquals("date|date|#/components/schemas/UserRef|#/components/schemas/FleetUnitRef",
             contract.getString(document + "expiresOn.format") + "|"
