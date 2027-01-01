@@ -9,6 +9,40 @@ major. Cada sección se escribe desde los commits convencionales del rango
 Las versiones anteriores a 2.5.0 se etiquetaron sin este archivo; su resumen sale del mensaje de
 cada tag anotado.
 
+## [2.12.1] - 2026-12-31
+
+Dependencias al día y un parche de seguridad: Quarkus 3.33.5.1, que corrige dos fallas en la seguridad
+por ruta, y las librerías del frontend: PRs #339, #360, #361, #365 y #370. Sin migraciones
+ni configuración, y el contrato no cambia: volver a 2.12.0 es cambiar las imágenes. En lo que se despliega
+del frontend, `npm audit` queda en cero; con las dependencias de desarrollo marca seis paquetes, por
+avisos publicados desde el 30 de diciembre.
+
+### Security
+
+- Quarkus de 3.33.5 a 3.33.5.1, que corrige CVE-2026-121840 y CVE-2026-121844: un pedido sin sesión
+  podía saltarse la política por ruta. Con esta configuración no se podían aprovechar, y cada endpoint
+  lleva además su propia guarda. Un camino ambiguo (con una barra invertida, un carácter nulo o
+  un segmento de puntos disfrazado, o con `%2F` junto a un punto y coma) responde ahora 400 antes de mirar la
+  sesión; ninguna ruta de la API los usa (#370).
+- Quarkus de 3.33.4.1 a 3.33.5: sube Netty a 4.1.140, Vert.x a 4.5.36, Jackson a 2.21.8, Hibernate ORM
+  a 7.2.26, Hibernate Validator a 9.1.6 y el driver de PostgreSQL a 42.7.14. Flyway, el pool y SmallRye
+  JWT siguen en las mismas versiones (#360).
+- axios de 1.21.1 a 1.22.0 cierra GHSA-26pv-57r2-4g6r (#361).
+- cross-spawn, ws, minimatch y semver, que solo se usan para desarrollar, suben a versiones que cierran
+  los seis avisos que `npm audit` marcaba el 19 de diciembre; el bundle es el mismo (#365).
+
+### Changed
+
+- react-hook-form de 7.92.0 a 7.93.0: al agregar un ítem a una cotización, la fila nueva muestra su error
+  recién al tocar el campo o al enviar (#361).
+- lucide-react de 1.77.0 a 1.92.0: el ícono de enviar una cotización tiene las puntas más redondeadas
+  (#361).
+- El resto del grupo menor del frontend: @tanstack/react-query de 5.108.2 a 5.108.7,
+  @hookform/resolvers de 7.0.8 a 7.0.20, react-router-dom de 7.18.6 a 7.18.7, tailwind-merge de 3.7.1 a
+  3.7.3 y vite de 8.3.8 a 8.4.4, entre otros (#361).
+- Herramientas de test: surefire de 3.6.1 a 3.7.0 y Mockito de 5.24.0 a 5.25.0 (#360), y jest-dom de
+  7.0.1 a 8.0.0 (#339).
+
 ## [2.12.0] - 2026-12-18
 
 La flota se mantiene desde la aplicación: la lista de tractos, carretas y vehículos escolta con
